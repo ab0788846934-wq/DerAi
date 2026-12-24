@@ -1,0 +1,1724 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>DerAi | مساعدك الذكي من Booder</title>
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        skybrand: '#0EA5E9',
+                        mintbrand: '#10B981',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- Google Fonts: Cairo & Pacifico/Lobster/Reem Kufi for Booder decorative logo -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&family=Fira+Code:wght@400;500&family=Pacifico&family=Reem+Kufi:wght@600;700&display=swap" rel="stylesheet">
+
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+    <style>
+        * {
+            font-family: 'Cairo', sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .font-booder {
+            font-family: 'Pacifico', 'Reem Kufi', cursive;
+            letter-spacing: 0.03em;
+        }
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        /* Smooth slide & collapse for circular tasks bar */
+        .tasks-bar {
+            transition: max-height 0.45s cubic-bezier(0.4, 0, 0.2, 1),
+                        opacity 0.35s ease,
+                        transform 0.45s cubic-bezier(0.4, 0, 0.2, 1),
+                        padding 0.45s ease;
+            max-height: 135px;
+            opacity: 1;
+            transform: translateY(0);
+            overflow: hidden;
+        }
+        .tasks-bar.collapsed {
+            max-height: 0;
+            opacity: 0;
+            transform: translateY(-16px);
+            padding-top: 0 !important;
+            padding-bottom: 0 !important;
+            pointer-events: none;
+        }
+        @keyframes floatSoft {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-6px); }
+        }
+        .animate-float {
+            animation: floatSoft 3.5s ease-in-out infinite;
+        }
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade-up {
+            animation: fadeInUp 0.35s ease forwards;
+        }
+        @keyframes pulseDot {
+            0%, 80%, 100% { transform: scale(0.6); opacity: 0.4; }
+            40% { transform: scale(1); opacity: 1; }
+        }
+        .dot-1 { animation: pulseDot 1.4s infinite ease-in-out; }
+        .dot-2 { animation: pulseDot 1.4s infinite ease-in-out 0.2s; }
+        .dot-3 { animation: pulseDot 1.4s infinite ease-in-out 0.4s; }
+
+        /* Clean AI response text (No background bubble!) */
+        .ai-text strong {
+            color: #0EA5E9;
+            font-weight: 700;
+        }
+        .dark .ai-text strong {
+            color: #38BDF8;
+        }
+        .ai-text .mint-highlight {
+            color: #10B981;
+            font-weight: 700;
+        }
+        .dark .ai-text .mint-highlight {
+            color: #34D399;
+        }
+        .ai-text h3 {
+            color: #0284C7;
+            font-weight: 800;
+            font-size: 1.08rem;
+            margin-top: 0.75rem;
+            margin-bottom: 0.25rem;
+        }
+        .dark .ai-text h3 {
+            color: #38BDF8;
+        }
+        .code-editor {
+            font-family: 'Fira Code', monospace;
+            direction: ltr;
+            text-align: left;
+            tab-size: 2;
+        }
+        .app-bg {
+            background: radial-gradient(circle at top right, rgba(14, 165, 233, 0.08), transparent 45%),
+                        radial-gradient(circle at bottom left, rgba(16, 185, 129, 0.08), transparent 45%),
+                        #F8FAFC;
+        }
+        .dark .app-bg {
+            background: #000000;
+        }
+        .dark body, .dark .app-bg {
+            background-color: #000000 !important;
+        }
+        /* Splash screen - letter draw animation (no glow) */
+        #splashScreen {
+            position: fixed; inset: 0; z-index: 9999;
+            background: #000;
+            display: flex; align-items: center; justify-content: center;
+            transition: opacity 0.5s ease, visibility 0.5s ease;
+        }
+        #splashScreen.hide {
+            opacity: 0; visibility: hidden; pointer-events: none;
+        }
+        .splash-letter {
+            font-family: 'Pacifico', 'Reem Kufi', cursive;
+            font-size: clamp(2.8rem, 12vw, 5.5rem);
+            color: transparent;
+            -webkit-text-stroke: 1.5px #0EA5E9;
+            opacity: 0;
+            display: inline-block;
+            transform: scale(0.7);
+            transition: opacity 0.35s ease, transform 0.35s ease, color 0.4s ease, -webkit-text-stroke 0.4s ease;
+        }
+        .splash-letter.show {
+            opacity: 1;
+            transform: scale(1);
+        }
+        .splash-letter.filled {
+            color: #0EA5E9;
+            -webkit-text-stroke: 0 transparent;
+        }
+        .ai-actions {
+            display: flex; gap: 0.5rem; margin-top: 0.6rem; flex-wrap: wrap;
+        }
+        .ai-action-btn {
+            font-size: 11px; font-weight: 700; padding: 0.35rem 0.75rem;
+            border-radius: 9999px; cursor: pointer;
+            background: rgba(14,165,233,0.1); color: #0EA5E9;
+            border: 1px solid rgba(14,165,233,0.25);
+            transition: all 0.2s;
+        }
+        .ai-action-btn:hover { background: rgba(14,165,233,0.2); }
+        .dark .ai-action-btn {
+            background: rgba(14,165,233,0.15); color: #38BDF8;
+            border-color: rgba(56,189,248,0.3);
+        }
+        .dark header {
+            background-color: rgba(0,0,0,0.92) !important;
+        }
+        .dark #tasksBar {
+            background-color: rgba(0,0,0,0.75) !important;
+        }
+        .dark #sidebarDrawer {
+            background-color: #0a0a0a !important;
+        }
+        .quota-badge {
+            font-size: 10px; font-weight: 700; padding: 0.2rem 0.55rem;
+            border-radius: 9999px; background: rgba(14,165,233,0.12); color: #0EA5E9;
+        }
+        .dark .quota-badge { background: rgba(14,165,233,0.2); color: #38BDF8; }
+        /* Book reader */
+        .book-page { min-height: 280px; }
+        .book-cover {
+            background: linear-gradient(145deg, #0EA5E9, #10B981);
+        }
+        /* Slides */
+        .slide-card {
+            min-height: 220px;
+            background: linear-gradient(160deg, #0f172a 0%, #1e293b 100%);
+        }
+    </style>
+</head>
+<body class="text-slate-800 dark:text-slate-100 h-[100dvh] w-screen overflow-hidden flex flex-col app-bg transition-colors duration-300">
+
+    <!-- ==================== 0. SPLASH SCREEN ==================== -->
+    <div id="splashScreen">
+        <div id="splashLogo" class="flex items-center gap-0.5 select-none" dir="ltr"></div>
+    </div>
+
+    <!-- ==================== 1. ONBOARDING MODAL (اختيار اللقب) ==================== -->
+    <div id="onboardingModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/55 backdrop-blur-md">
+        <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-md w-full p-7 shadow-2xl border border-slate-200/70 dark:border-slate-700/70 text-center animate-fade-up">
+            <div class="w-20 h-20 mx-auto mb-5 rounded-full bg-gradient-to-tr from-skybrand to-mintbrand flex items-center justify-center text-white text-3xl shadow-lg shadow-skybrand/30 animate-float">
+                <i class="fa-solid fa-sparkles"></i>
+            </div>
+            <h1 class="text-2xl font-extrabold mb-2 bg-gradient-to-l from-skybrand to-mintbrand bg-clip-text text-transparent">
+                أهلاً بك في DerAi
+            </h1>
+            <p class="text-slate-500 dark:text-slate-400 text-sm leading-relaxed mb-6">
+                مساعدك الذكي اللطيف والمصمم بكل حب من <span class="font-booder text-skybrand text-base">Booder</span>.
+                <br>بأي لقب تحب أن أناديك دائماً؟
+            </p>
+            <input id="onboardingNicknameInput" type="text" maxlength="25" placeholder="مثال: يا مبدع، أبو أحمد، سارة..."
+                class="w-full px-4 py-3.5 rounded-2xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-skybrand text-center font-semibold text-base mb-5 transition">
+            <button id="saveOnboardingBtn"
+                class="w-full py-3.5 rounded-2xl bg-gradient-to-l from-skybrand to-mintbrand text-white font-bold text-base shadow-lg shadow-skybrand/25 hover:opacity-95 active:scale-[0.98] transition cursor-pointer">
+                لنبدأ رحلتنا معاً <i class="fa-solid fa-arrow-left mr-1.5"></i>
+            </button>
+        </div>
+    </div>
+
+    <!-- ==================== 2. HEADER (القائمة العلوية) ==================== -->
+    <header class="h-16 shrink-0 px-4 flex items-center justify-between bg-white/85 dark:bg-slate-900/85 backdrop-blur-lg border-b border-slate-200/70 dark:border-slate-800 z-30 shadow-sm">
+        <!-- Right: Menu Button -->
+        <button id="openSidebarBtn" title="القائمة"
+            class="w-10 h-10 rounded-2xl flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 active:scale-95 transition cursor-pointer">
+            <i class="fa-solid fa-bars-staggered text-lg"></i>
+        </button>
+
+        <!-- Center: Booder Decorative Logo -->
+        <div class="flex items-center gap-2 select-none cursor-pointer" onclick="switchMode('chat')">
+            <span class="font-booder text-2xl sm:text-[26px] bg-gradient-to-l from-skybrand via-teal-400 to-mintbrand bg-clip-text text-transparent drop-shadow-sm leading-none py-1">
+                Booder
+            </span>
+            <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-gradient-to-l from-skybrand/15 to-mintbrand/15 text-skybrand dark:text-sky-300 border border-skybrand/20">
+                DerAi
+            </span>
+        </div>
+
+        <!-- Left: Delete / New Chat Button -->
+        <button id="clearChatBtn" title="مسح الدردشة الحالية"
+            class="w-10 h-10 rounded-2xl flex items-center justify-center text-slate-500 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-500/10 active:scale-95 transition cursor-pointer">
+            <i class="fa-regular fa-trash-can text-lg"></i>
+        </button>
+    </header>
+
+    <!-- ==================== 3. CIRCULAR TASK SLIDER BAR ==================== -->
+    <div id="tasksBarWrapper" class="relative shrink-0 z-20">
+        <div id="tasksBar" class="tasks-bar bg-white/70 dark:bg-slate-900/60 backdrop-blur-md border-b border-slate-200/60 dark:border-slate-800/70 py-3">
+            <div id="tasksCirclesContainer" class="flex items-center gap-4 overflow-x-auto no-scrollbar px-4 justify-start sm:justify-center">
+                <!-- Rendered dynamically -->
+            </div>
+        </div>
+        <!-- Floating pull-down pill to restore task bar when hidden -->
+        <div id="restoreTasksIndicator" class="hidden w-full justify-center py-1.5 bg-transparent absolute top-0 left-0 right-0 z-20 pointer-events-none">
+            <button id="restoreTasksBtn"
+                class="pointer-events-auto flex items-center gap-1.5 px-4 py-1 rounded-full bg-white/95 dark:bg-slate-800/95 shadow-md border border-slate-200 dark:border-slate-700 text-[11px] font-bold text-skybrand hover:scale-105 active:scale-95 transition cursor-pointer">
+                <i class="fa-solid fa-chevron-down text-[10px]"></i>
+                <span>المهام</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- ==================== 4. MAIN WORKSPACE ==================== -->
+    <main class="flex-1 relative overflow-hidden flex flex-col">
+
+        <!-- A) CHAT VIEW (الدردشة العادية / المؤلف / التعليم / نقاش واسع / مخصص) -->
+        <section id="chatView" class="flex-1 flex flex-col h-full overflow-hidden">
+            <!-- Scrollable Messages Area -->
+            <div id="messagesContainer" class="flex-1 overflow-y-auto px-4 sm:px-6 md:px-12 py-6 space-y-6 scroll-smooth">
+                <!-- Welcome Empty State -->
+                <div id="welcomeState" class="h-full flex flex-col items-center justify-center text-center px-4 py-8">
+                    <div class="w-16 h-16 rounded-3xl bg-gradient-to-tr from-skybrand to-mintbrand flex items-center justify-center text-white text-2xl shadow-lg shadow-skybrand/20 mb-4 animate-float">
+                        <i id="welcomeModeIcon" class="fa-solid fa-comment-dots"></i>
+                    </div>
+                    <h2 id="welcomeTitle" class="text-xl sm:text-2xl font-extrabold text-slate-800 dark:text-white mb-2">
+                        أهلاً بك!
+                    </h2>
+                    <p id="welcomeSubtitle" class="text-sm text-slate-500 dark:text-slate-400 max-w-md leading-relaxed">
+                        أنا دير آي، هنا لأسمعك وأساعدك بكل لطف وراحة. اكتب ما في بالك أو أرفق صورة وسأكون معك خطوة بخطوة.
+                    </p>
+                </div>
+            </div>
+
+            <!-- Image Attachment Preview Strip -->
+            <div id="imagePreviewStrip" class="hidden px-4 sm:px-6 md:px-12 pb-2">
+                <div class="inline-flex items-center gap-2.5 p-2 rounded-2xl bg-white dark:bg-slate-800 shadow-md border border-slate-200 dark:border-slate-700">
+                    <img id="attachedImageThumb" src="" alt="معاينة الصورة" class="w-12 h-12 rounded-xl object-cover">
+                    <span class="text-xs font-semibold text-slate-600 dark:text-slate-300">تم إرفاق صورة</span>
+                    <button id="removeImageBtn" class="w-6 h-6 rounded-full bg-rose-100 dark:bg-rose-500/20 text-rose-500 flex items-center justify-center text-xs hover:bg-rose-200 transition cursor-pointer">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Active Mode Chip -->
+            <div id="activeModeChip" class="hidden px-4 sm:px-6 md:px-12 pb-1.5 justify-center">
+                <span class="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-[11px] font-bold bg-skybrand/10 text-skybrand dark:bg-skybrand/20 border border-skybrand/20">
+                    <i id="activeModeChipIcon" class="fa-solid fa-sparkles"></i>
+                    <span id="activeModeChipText">الوضع العادي</span>
+                    <button onclick="switchMode('chat')" class="mr-1 hover:text-rose-500 cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
+                </span>
+            </div>
+
+            <!-- Bottom Input Bar -->
+            <div class="shrink-0 px-3 sm:px-6 md:px-12 pb-4 pt-2 bg-gradient-to-t from-slate-50 via-slate-50/90 to-transparent dark:from-black dark:via-black/90">
+                <div class="max-w-3xl mx-auto flex items-end gap-2 bg-white dark:bg-zinc-950 rounded-3xl p-2 shadow-lg shadow-slate-200/70 dark:shadow-black/30 border border-slate-200/80 dark:border-zinc-800 focus-within:ring-2 focus-within:ring-skybrand/40 transition">
+                    <!-- Attach Image Button -->
+                    <label for="imageFileInput" title="إرفاق صورة"
+                        class="w-10 h-10 shrink-0 rounded-2xl flex items-center justify-center text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-skybrand transition cursor-pointer">
+                        <i class="fa-regular fa-image text-lg"></i>
+                    </label>
+                    <input id="imageFileInput" type="file" accept="image/*" class="hidden">
+
+                    <!-- Text Input -->
+                    <textarea id="chatInput" rows="1" placeholder="اكتب رسالتك هنا..."
+                        class="flex-1 bg-transparent resize-none max-h-32 py-2.5 px-1 text-sm sm:text-base focus:outline-none text-slate-800 dark:text-slate-100 placeholder-slate-400"></textarea>
+
+                    <!-- Send Button -->
+                    <button id="sendMessageBtn" title="إرسال"
+                        class="w-10 h-10 shrink-0 rounded-2xl bg-gradient-to-tr from-skybrand to-mintbrand text-white flex items-center justify-center shadow-md shadow-skybrand/25 hover:opacity-95 active:scale-95 transition cursor-pointer">
+                        <i class="fa-solid fa-paper-plane text-sm"></i>
+                    </button>
+                </div>
+                <p class="text-center text-[10px] text-slate-400 mt-1.5 flex items-center justify-center gap-2">
+                    مدعوم بتقنيات <span class="font-booder text-skybrand text-xs">Booder</span> • صُمم بحب لراحتك
+                    <span id="quotaBadge" class="quota-badge">15/15</span>
+                </p>
+            </div>
+        </section>
+
+        <!-- B) WEBSITE BUILDER VIEW (1- إنشاء مواقع) -->
+        <section id="builderView" class="hidden flex-1 flex-col h-full overflow-hidden">
+            <!-- Builder Toolbar -->
+            <div class="shrink-0 px-3 sm:px-4 py-2.5 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                    <span class="w-8 h-8 rounded-xl bg-skybrand/15 text-skybrand flex items-center justify-center text-sm">
+                        <i class="fa-solid fa-code"></i>
+                    </span>
+                    <input id="projectNameInput" type="text" value="موقعي الجديد" placeholder="اسم المشروع..."
+                        class="bg-slate-100 dark:bg-slate-800 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold focus:outline-none focus:ring-2 focus:ring-skybrand w-36 sm:w-48">
+                </div>
+                <div class="flex items-center gap-1.5">
+                    <button id="saveProjectBtn" class="px-2.5 py-1.5 rounded-xl bg-mintbrand/15 text-mintbrand hover:bg-mintbrand hover:text-white text-xs font-bold transition cursor-pointer flex items-center gap-1">
+                        <i class="fa-solid fa-floppy-disk"></i><span class="hidden sm:inline">حفظ</span>
+                    </button>
+                    <button id="copyCodeBtn" class="px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-bold transition cursor-pointer flex items-center gap-1">
+                        <i class="fa-regular fa-copy"></i><span class="hidden sm:inline">نسخ</span>
+                    </button>
+                    <button id="downloadCodeBtn" class="px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-bold transition cursor-pointer flex items-center gap-1">
+                        <i class="fa-solid fa-download"></i><span class="hidden sm:inline">تحميل</span>
+                    </button>
+                    <button id="fullscreenPreviewBtn" class="px-3 py-1.5 rounded-xl bg-skybrand text-white text-xs font-bold shadow-md shadow-skybrand/20 hover:opacity-90 transition cursor-pointer flex items-center gap-1">
+                        <i class="fa-solid fa-expand"></i><span>معاينة</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Editor / Preview Tabs -->
+            <div class="shrink-0 flex bg-slate-100 dark:bg-slate-800/70 px-3 pt-2 gap-1 text-xs font-bold border-b border-slate-200 dark:border-slate-800">
+                <button data-tab="editor" class="builder-tab active px-4 py-2 rounded-t-xl bg-white dark:bg-slate-900 text-skybrand border border-b-0 border-slate-200 dark:border-slate-700 cursor-pointer">
+                    <i class="fa-solid fa-file-code ml-1"></i> المحرر (HTML/CSS/JS)
+                </button>
+                <button data-tab="preview" class="builder-tab px-4 py-2 rounded-t-xl text-slate-500 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer">
+                    <i class="fa-solid fa-eye ml-1"></i> معاينة مباشرة
+                </button>
+            </div>
+
+            <!-- Editor & Live Preview Container -->
+            <div class="flex-1 relative overflow-hidden">
+                <div id="builderEditorPane" class="w-full h-full">
+                    <textarea id="codeEditorTextarea" spellcheck="false"
+                        class="code-editor w-full h-full p-4 bg-[#0F172A] text-sky-100 text-xs sm:text-sm leading-relaxed focus:outline-none resize-none"
+                        placeholder="اكتب كود HTML/CSS/JS هنا أو اطلب من دير آي بالأسفل برمجة موقع كامل لك..."></textarea>
+                </div>
+                <div id="builderPreviewPane" class="hidden w-full h-full bg-white">
+                    <iframe id="livePreviewIframe" class="w-full h-full border-0 bg-white"></iframe>
+                </div>
+            </div>
+
+            <!-- AI Builder Prompt Bar -->
+            <div class="shrink-0 p-3 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800">
+                <div class="flex items-center gap-2 bg-slate-100 dark:bg-slate-800 rounded-2xl p-1.5 border border-slate-200 dark:border-slate-700">
+                    <input id="builderPromptInput" type="text" placeholder="اطلب إنشاء موقع أو تعديل الكود (دون حذف الميزات السابقة)..."
+                        class="flex-1 bg-transparent px-3 py-2 text-xs sm:text-sm focus:outline-none">
+                    <button id="builderGenerateBtn"
+                        class="px-4 py-2 rounded-xl bg-gradient-to-l from-skybrand to-mintbrand text-white text-xs font-bold shadow-md hover:opacity-95 active:scale-95 transition cursor-pointer flex items-center gap-1.5 shrink-0">
+                        <i class="fa-solid fa-wand-magic-sparkles"></i>
+                        <span>برمجة</span>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- ==================== 5. SIDEBAR DRAWER (القائمة الجانبية) ==================== -->
+    <div id="sidebarOverlay" class="fixed inset-0 z-40 hidden bg-slate-900/50 backdrop-blur-sm transition-opacity"></div>
+    <aside id="sidebarDrawer" class="fixed top-0 right-0 bottom-0 z-50 w-80 max-w-[85vw] bg-white dark:bg-slate-900 shadow-2xl border-l border-slate-200 dark:border-slate-800 transform translate-x-full transition-transform duration-300 flex flex-col">
+        <!-- Drawer Header -->
+        <div class="h-16 px-5 flex items-center justify-between border-b border-slate-200 dark:border-slate-800">
+            <span class="font-booder text-2xl bg-gradient-to-l from-skybrand to-mintbrand bg-clip-text text-transparent">Booder</span>
+            <button id="closeSidebarBtn" class="w-9 h-9 rounded-xl flex items-center justify-center text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">
+                <i class="fa-solid fa-xmark text-lg"></i>
+            </button>
+        </div>
+
+        <!-- Drawer Tabs -->
+        <div class="p-3 grid grid-cols-3 gap-1.5 border-b border-slate-200 dark:border-slate-800">
+            <button data-drawer-tab="history" class="drawer-tab active py-2 rounded-xl text-xs font-bold bg-skybrand/10 text-skybrand cursor-pointer">
+                <i class="fa-solid fa-clock-rotate-left block mb-1"></i>السجل
+            </button>
+            <button data-drawer-tab="projects" class="drawer-tab py-2 rounded-xl text-xs font-bold text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">
+                <i class="fa-solid fa-folder-open block mb-1"></i>المشاريع
+            </button>
+            <button data-drawer-tab="settings" class="drawer-tab py-2 rounded-xl text-xs font-bold text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">
+                <i class="fa-solid fa-user-gear block mb-1"></i>الحساب
+            </button>
+        </div>
+
+        <!-- Drawer Content -->
+        <div class="flex-1 overflow-y-auto p-4">
+            <!-- Tab 1: Chat History -->
+            <div id="drawerHistoryPane" class="space-y-2.5">
+                <button id="newChatFromDrawerBtn" class="w-full py-2.5 rounded-2xl bg-gradient-to-l from-skybrand to-mintbrand text-white text-xs font-bold shadow-md flex items-center justify-center gap-2 mb-3 cursor-pointer">
+                    <i class="fa-solid fa-plus"></i> محادثة جديدة
+                </button>
+                <div id="historyList" class="space-y-2"></div>
+            </div>
+
+            <!-- Tab 2: Saved Web Projects -->
+            <div id="drawerProjectsPane" class="hidden space-y-2.5">
+                <div id="savedProjectsList" class="space-y-2"></div>
+            </div>
+
+            <!-- Tab 3: Account & Settings (No API keys visible!) -->
+            <div id="drawerSettingsPane" class="hidden space-y-5">
+                <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700">
+                    <label class="block text-xs font-bold text-slate-500 dark:text-slate-400 mb-2">اللقب الخاص بك</label>
+                    <div class="flex gap-2">
+                        <input id="settingsNicknameInput" type="text" maxlength="25"
+                            class="flex-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-skybrand">
+                        <button id="updateNicknameBtn" class="px-3.5 py-2 rounded-xl bg-skybrand text-white text-xs font-bold cursor-pointer">
+                            حفظ
+                        </button>
+                    </div>
+                </div>
+
+                <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 flex items-center justify-between">
+                    <div>
+                        <p class="text-sm font-bold">الوضع الداكن</p>
+                        <p class="text-[11px] text-slate-500 dark:text-slate-400">مريح للعين في الإضاءة المنخفضة</p>
+                    </div>
+                    <button id="darkModeToggle" class="w-12 h-7 rounded-full bg-slate-300 dark:bg-mintbrand relative transition-colors cursor-pointer">
+                        <span class="absolute top-1 right-1 w-5 h-5 rounded-full bg-white shadow transition-transform dark:-translate-x-5"></span>
+                    </button>
+                </div>
+
+                <div class="text-center pt-4 border-t border-slate-200 dark:border-slate-800">
+                    <p class="font-booder text-xl text-skybrand">Booder</p>
+                    <p class="text-[11px] text-slate-400 mt-0.5">DerAi • جميع الحقوق محفوظة</p>
+                </div>
+            </div>
+        </div>
+    </aside>
+
+    <!-- ==================== 6. CUSTOM TASK MODAL (5- تخصيص) ==================== -->
+    <div id="customTaskModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
+        <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-700 animate-fade-up">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-extrabold text-slate-800 dark:text-white flex items-center gap-2">
+                    <i class="fa-solid fa-sliders text-mintbrand"></i> إنشاء مهمة مخصصة
+                </h3>
+                <button id="closeCustomTaskModal" class="w-8 h-8 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center cursor-pointer">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-xs font-bold mb-1.5 text-slate-600 dark:text-slate-300">اسم المهمة</label>
+                    <input id="customTaskName" type="text" maxlength="16" placeholder="مثال: مدرب لغة، ملخص كتب..."
+                        class="w-full px-3.5 py-2.5 rounded-2xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-skybrand text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold mb-1.5 text-slate-600 dark:text-slate-300">وصف وتوجيهات المهمة</label>
+                    <textarea id="customTaskPrompt" rows="3" placeholder="اشرح كيف تريد أن يتصرف دير آي في هذه المهمة..."
+                        class="w-full px-3.5 py-2.5 rounded-2xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-skybrand text-sm resize-none"></textarea>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold mb-1.5 text-slate-600 dark:text-slate-300">اختر لون الدائرة</label>
+                    <div class="flex items-center gap-2.5" id="customColorPicker">
+                        <button type="button" data-color="from-sky-500 to-cyan-400" class="color-opt w-8 h-8 rounded-full bg-gradient-to-tr from-sky-500 to-cyan-400 ring-2 ring-offset-2 ring-skybrand cursor-pointer"></button>
+                        <button type="button" data-color="from-emerald-500 to-teal-400" class="color-opt w-8 h-8 rounded-full bg-gradient-to-tr from-emerald-500 to-teal-400 cursor-pointer"></button>
+                        <button type="button" data-color="from-violet-500 to-pink-400" class="color-opt w-8 h-8 rounded-full bg-gradient-to-tr from-violet-500 to-pink-400 cursor-pointer"></button>
+                        <button type="button" data-color="from-amber-500 to-orange-400" class="color-opt w-8 h-8 rounded-full bg-gradient-to-tr from-amber-500 to-orange-400 cursor-pointer"></button>
+                        <button type="button" data-color="from-rose-500 to-pink-500" class="color-opt w-8 h-8 rounded-full bg-gradient-to-tr from-rose-500 to-pink-500 cursor-pointer"></button>
+                    </div>
+                </div>
+                <button id="saveCustomTaskBtn" class="w-full py-3 rounded-2xl bg-gradient-to-l from-skybrand to-mintbrand text-white font-bold text-sm shadow-lg hover:opacity-95 transition cursor-pointer">
+                    إضافة المهمة إلى الشريط العلوي
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 7. FULLSCREEN PREVIEW MODAL ==================== -->
+    <div id="fullscreenPreviewModal" class="fixed inset-0 z-50 hidden flex-col bg-white">
+        <div class="h-12 px-4 bg-slate-900 text-white flex items-center justify-between shrink-0">
+            <span class="text-xs font-bold flex items-center gap-2">
+                <i class="fa-solid fa-desktop text-mintbrand"></i> معاينة شاشة كاملة
+            </span>
+            <button id="closeFullscreenPreview" class="px-3 py-1 rounded-lg bg-rose-500 hover:bg-rose-600 text-white text-xs font-bold cursor-pointer">
+                إغلاق <i class="fa-solid fa-xmark mr-1"></i>
+            </button>
+        </div>
+        <iframe id="fullscreenIframe" class="flex-1 w-full border-0 bg-white"></iframe>
+    </div>
+
+    <!-- ==================== 8. BOOK READER MODAL ==================== -->
+    <div id="bookModal" class="fixed inset-0 z-50 hidden flex-col bg-slate-100 dark:bg-black">
+        <div class="h-12 px-4 bg-white dark:bg-zinc-950 border-b border-slate-200 dark:border-zinc-800 flex items-center justify-between shrink-0">
+            <div class="flex items-center gap-2 min-w-0">
+                <i class="fa-solid fa-book-open text-skybrand"></i>
+                <span id="bookTitle" class="text-sm font-extrabold truncate">كتاب</span>
+            </div>
+            <div class="flex items-center gap-2">
+                <button id="bookTocToggle" class="px-2.5 py-1 rounded-lg bg-skybrand/10 text-skybrand text-xs font-bold cursor-pointer">
+                    <i class="fa-solid fa-list"></i> الفهرس
+                </button>
+                <button id="closeBookModal" class="px-3 py-1 rounded-lg bg-rose-500 hover:bg-rose-600 text-white text-xs font-bold cursor-pointer">
+                    إغلاق
+                </button>
+            </div>
+        </div>
+        <div class="flex-1 flex overflow-hidden relative">
+            <aside id="bookTocPanel" class="hidden w-64 shrink-0 bg-white dark:bg-zinc-950 border-l border-slate-200 dark:border-zinc-800 overflow-y-auto p-3">
+                <p class="text-[11px] font-bold text-slate-400 mb-2">قائمة المحتوى</p>
+                <div id="bookTocList" class="space-y-1"></div>
+            </aside>
+            <div class="flex-1 overflow-y-auto p-4 sm:p-8">
+                <div id="bookPages" class="max-w-2xl mx-auto space-y-6"></div>
+            </div>
+        </div>
+        <div class="h-12 px-4 bg-white dark:bg-zinc-950 border-t border-slate-200 dark:border-zinc-800 flex items-center justify-center gap-4 shrink-0">
+            <button id="bookPrevBtn" class="px-4 py-1.5 rounded-xl bg-slate-100 dark:bg-zinc-900 text-xs font-bold cursor-pointer"><i class="fa-solid fa-chevron-right"></i> السابق</button>
+            <span id="bookPageIndicator" class="text-xs font-bold text-slate-500">1 / 1</span>
+            <button id="bookNextBtn" class="px-4 py-1.5 rounded-xl bg-skybrand text-white text-xs font-bold cursor-pointer">التالي <i class="fa-solid fa-chevron-left"></i></button>
+        </div>
+    </div>
+
+    <!-- ==================== 9. PRESENTATION MODAL ==================== -->
+    <div id="slidesModal" class="fixed inset-0 z-50 hidden flex-col bg-black">
+        <div class="h-12 px-4 bg-zinc-950 border-b border-zinc-800 flex items-center justify-between shrink-0">
+            <div class="flex items-center gap-2 min-w-0">
+                <i class="fa-solid fa-presentation-screen text-mintbrand"></i>
+                <span id="slidesTitle" class="text-sm font-extrabold text-white truncate">عرض تقديمي</span>
+            </div>
+            <div class="flex items-center gap-2">
+                <button id="downloadSlidesBtn" class="px-3 py-1 rounded-lg bg-mintbrand text-white text-xs font-bold cursor-pointer">
+                    <i class="fa-solid fa-download"></i> تحميل
+                </button>
+                <button id="closeSlidesModal" class="px-3 py-1 rounded-lg bg-rose-500 hover:bg-rose-600 text-white text-xs font-bold cursor-pointer">
+                    إغلاق
+                </button>
+            </div>
+        </div>
+        <div class="flex-1 flex items-center justify-center p-4 overflow-hidden">
+            <div id="currentSlide" class="slide-card w-full max-w-3xl rounded-3xl p-8 sm:p-12 text-white shadow-2xl border border-zinc-700"></div>
+        </div>
+        <div class="h-14 px-4 bg-zinc-950 border-t border-zinc-800 flex items-center justify-center gap-4 shrink-0">
+            <button id="slidePrevBtn" class="px-4 py-2 rounded-xl bg-zinc-800 text-white text-xs font-bold cursor-pointer"><i class="fa-solid fa-chevron-right"></i> السابق</button>
+            <span id="slideIndicator" class="text-xs font-bold text-zinc-400">1 / 1</span>
+            <button id="slideNextBtn" class="px-4 py-2 rounded-xl bg-mintbrand text-white text-xs font-bold cursor-pointer">التالي <i class="fa-solid fa-chevron-left"></i></button>
+        </div>
+    </div>
+
+    <!-- ==================== 10. TOAST NOTIFICATION ==================== -->
+    <div id="toast" class="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 hidden px-5 py-2.5 rounded-full bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-bold shadow-xl items-center gap-2 animate-fade-up">
+        <i id="toastIcon" class="fa-solid fa-circle-check text-mintbrand"></i>
+        <span id="toastText"></span>
+    </div>
+
+    <script>
+        // ===================== API CONFIGURATION (مخفية تماماً عن المستخدم) =====================
+        const _CHAT_KEY = "AQ.Ab8RN6Jr_og-RxoepAKz5-JwdPKID9G6J4mYChS-JJwj8Q_Q4g";
+        const _TASKS_KEY = "AQ.Ab8RN6Jr_og-RxoepAKz5-JwdPKID9G6J4mYChS-JJwj8Q_Q4g";
+
+        // ===================== APP STATE =====================
+        const QUOTA_LIMIT = 15;
+        const QUOTA_MS = 24 * 60 * 60 * 1000;
+
+        const state = {
+            nickname: localStorage.getItem('derai_nickname') || '',
+            darkMode: localStorage.getItem('derai_dark') === 'true',
+            currentMode: 'chat',
+            currentChatId: 'chat_' + Date.now(),
+            messages: [],
+            history: JSON.parse(localStorage.getItem('derai_history') || '[]'),
+            projects: JSON.parse(localStorage.getItem('derai_projects') || '[]'),
+            customTasks: JSON.parse(localStorage.getItem('derai_custom_tasks') || '[]'),
+            attachedImage: null,
+            isTasksCollapsed: false,
+            selectedCustomColor: 'from-sky-500 to-cyan-400',
+            isGenerating: false,
+            lastUserPrompt: '',
+            lastUserImage: null,
+            bookData: null,
+            bookPage: 0,
+            slidesData: null,
+            slideIndex: 0
+        };
+
+        const defaultTasks = [
+            { id: 'builder', name: 'إنشاء مواقع', icon: 'fa-code', color: 'from-sky-500 to-indigo-500' },
+            { id: 'author', name: 'المؤلف', icon: 'fa-feather-pointed', color: 'from-purple-500 to-pink-500' },
+            { id: 'edu', name: 'التعليم', icon: 'fa-graduation-cap', color: 'from-emerald-500 to-teal-500' },
+            { id: 'discuss', name: 'نقاش واسع', icon: 'fa-comments', color: 'from-amber-500 to-orange-500' },
+            { id: 'custom', name: 'تخصيص', icon: 'fa-sliders', color: 'from-cyan-500 to-emerald-500' }
+        ];
+
+        const starterHtml = `<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>مشروعي الجديد</title>
+<style>
+  body { font-family: system-ui, sans-serif; display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; background: linear-gradient(135deg, #0ea5e9, #10b981); color: white; text-align: center; }
+  .card { background: rgba(255,255,255,0.16); backdrop-filter: blur(12px); padding: 2.5rem; border-radius: 1.5rem; box-shadow: 0 20px 40px rgba(0,0,0,0.15); max-width: 90%; }
+  h1 { margin: 0 0 0.75rem; font-size: 2rem; }
+  p { margin: 0; opacity: 0.92; }
+</style>
+</head>
+<body>
+  <div class="card">
+    <h1>مرحباً بك في منشئ المواقع</h1>
+    <p>اطلب من DerAi بالأسفل تصميم أي موقع أو تعديله بكل سهولة.</p>
+  </div>
+</body>
+</html>`;
+
+        // ===================== QUOTA (15 / 24h) =====================
+        function getQuota() {
+            try {
+                const raw = JSON.parse(localStorage.getItem('derai_quota') || 'null');
+                if (!raw || !raw.startedAt) return { count: 0, startedAt: Date.now() };
+                if (Date.now() - raw.startedAt >= QUOTA_MS) return { count: 0, startedAt: Date.now() };
+                return raw;
+            } catch { return { count: 0, startedAt: Date.now() }; }
+        }
+        function saveQuota(q) {
+            localStorage.setItem('derai_quota', JSON.stringify(q));
+            updateQuotaBadge();
+        }
+        function remainingQuota() {
+            return Math.max(0, QUOTA_LIMIT - getQuota().count);
+        }
+        function consumeQuota() {
+            const q = getQuota();
+            q.count = (q.count || 0) + 1;
+            saveQuota(q);
+        }
+        function updateQuotaBadge() {
+            const el = document.getElementById('quotaBadge');
+            if (!el) return;
+            const left = remainingQuota();
+            el.textContent = `${left}/${QUOTA_LIMIT}`;
+            el.style.color = left <= 3 ? '#f43f5e' : '';
+        }
+
+        // ===================== SPLASH =====================
+        function hideSplash() {
+            const el = document.getElementById('splashScreen');
+            if (el) {
+                el.classList.add('hide');
+                setTimeout(() => { el.style.display = 'none'; }, 600);
+            }
+        }
+        function runSplash() {
+            return new Promise(resolve => {
+                try {
+                    const logo = document.getElementById('splashLogo');
+                    if (!logo) { hideSplash(); resolve(); return; }
+                    const word = 'Booder';
+                    logo.innerHTML = '';
+                    word.split('').forEach((ch, i) => {
+                        const span = document.createElement('span');
+                        span.className = 'splash-letter';
+                        span.textContent = ch;
+                        logo.appendChild(span);
+                        setTimeout(() => {
+                            span.classList.add('show');
+                            setTimeout(() => span.classList.add('filled'), 180);
+                        }, 220 + i * 280);
+                    });
+                } catch (e) { console.warn('splash anim', e); }
+                // Always hide after 3s no matter what
+                setTimeout(() => {
+                    hideSplash();
+                    setTimeout(resolve, 400);
+                }, 3000);
+            });
+        }
+
+        // Safety: force-hide splash even if something blocks JS
+        setTimeout(hideSplash, 4500);
+
+        // ===================== INITIALIZATION =====================
+        window.addEventListener('DOMContentLoaded', async () => {
+            // Start splash first so it always runs
+            const splashPromise = runSplash();
+            try {
+                applyTheme(state.darkMode);
+                const editor = document.getElementById('codeEditorTextarea');
+                if (editor) editor.value = starterHtml;
+                renderTaskCircles();
+                renderHistoryList();
+                renderProjectsList();
+                updateWelcomeText();
+                updateQuotaBadge();
+                bindEvents();
+            } catch (err) {
+                console.error('Init error:', err);
+            }
+            await splashPromise;
+
+            try {
+                if (!state.nickname) {
+                    showModal('onboardingModal');
+                } else {
+                    const nickInput = document.getElementById('settingsNicknameInput');
+                    if (nickInput) nickInput.value = state.nickname;
+                }
+            } catch (e) { console.warn(e); }
+        });
+
+        function showToast(text, icon = 'fa-circle-check') {
+            const toast = document.getElementById('toast');
+            document.getElementById('toastText').textContent = text;
+            document.getElementById('toastIcon').className = `fa-solid ${icon} text-mintbrand`;
+            toast.classList.remove('hidden');
+            toast.classList.add('flex');
+            clearTimeout(window._toastTimer);
+            window._toastTimer = setTimeout(() => {
+                toast.classList.add('hidden');
+                toast.classList.remove('flex');
+            }, 2800);
+        }
+
+        function showModal(id) {
+            const el = document.getElementById(id);
+            el.classList.remove('hidden');
+            el.classList.add('flex');
+        }
+
+        function hideModal(id) {
+            const el = document.getElementById(id);
+            el.classList.add('hidden');
+            el.classList.remove('flex');
+        }
+
+        function applyTheme(isDark) {
+            state.darkMode = isDark;
+            localStorage.setItem('derai_dark', isDark);
+            document.documentElement.classList.toggle('dark', isDark);
+            if (isDark) {
+                document.body.style.backgroundColor = '#000000';
+            } else {
+                document.body.style.backgroundColor = '';
+            }
+        }
+
+        // ===================== RENDER TASK CIRCLES =====================
+        function renderTaskCircles() {
+            const container = document.getElementById('tasksCirclesContainer');
+            const allTasks = [...defaultTasks, ...state.customTasks];
+            container.innerHTML = allTasks.map(task => {
+                const isActive = state.currentMode === task.id;
+                return `
+                    <button onclick="handleTaskClick('${task.id}')" class="flex flex-col items-center gap-1.5 shrink-0 group cursor-pointer focus:outline-none">
+                        <div class="w-[54px] h-[54px] rounded-full bg-gradient-to-tr ${task.color} flex items-center justify-center text-white text-lg shadow-md transition-all duration-200 group-hover:scale-105 group-active:scale-95 ${isActive ? 'ring-2 ring-offset-2 ring-skybrand dark:ring-offset-slate-900 scale-105' : ''}">
+                            <i class="fa-solid ${task.icon || 'fa-star'}"></i>
+                        </div>
+                        <span class="text-[11px] font-bold ${isActive ? 'text-skybrand' : 'text-slate-600 dark:text-slate-300'} whitespace-nowrap">
+                            ${task.name}
+                        </span>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function handleTaskClick(taskId) {
+            if (taskId === 'custom') {
+                showModal('customTaskModal');
+                return;
+            }
+            switchMode(taskId);
+        }
+
+        function switchMode(modeId) {
+            state.currentMode = modeId;
+            renderTaskCircles();
+
+            const chatView = document.getElementById('chatView');
+            const builderView = document.getElementById('builderView');
+            const chip = document.getElementById('activeModeChip');
+            const chipText = document.getElementById('activeModeChipText');
+            const chipIcon = document.getElementById('activeModeChipIcon');
+
+            if (modeId === 'builder') {
+                chatView.classList.add('hidden');
+                builderView.classList.remove('hidden');
+                builderView.classList.add('flex');
+                updateLivePreview();
+                return;
+            } else {
+                builderView.classList.add('hidden');
+                builderView.classList.remove('flex');
+                chatView.classList.remove('hidden');
+            }
+
+            if (modeId === 'chat') {
+                chip.classList.add('hidden');
+                chip.classList.remove('flex');
+            } else {
+                const task = [...defaultTasks, ...state.customTasks].find(t => t.id === modeId);
+                if (task) {
+                    chipText.textContent = `وضع: ${task.name}`;
+                    chipIcon.className = `fa-solid ${task.icon || 'fa-sparkles'}`;
+                    chip.classList.remove('hidden');
+                    chip.classList.add('flex');
+                }
+            }
+            updateWelcomeText();
+        }
+
+        function updateWelcomeText() {
+            const nick = state.nickname || 'صديقي';
+            const title = document.getElementById('welcomeTitle');
+            const sub = document.getElementById('welcomeSubtitle');
+            const icon = document.getElementById('welcomeModeIcon');
+            if (!title) return;
+
+            const texts = {
+                chat: [`أهلاً بك يا ${nick} 🌿`, 'أنا دير آي، هنا لأسمعك وأساعدك بكل لطف وراحة. اكتب ما في بالك أو أرفق صورة وسأكون معك خطوة بخطوة.', 'fa-comment-dots'],
+                author: [`وضع المؤلف المبدع يا ${nick} ✨`, 'اطلب مني تأليف سكريبت، قصة جذابة، أو برومت احترافي وسأبدع لك بأسلوب ساحر.', 'fa-feather-pointed'],
+                edu: [`مرحباً بك في ركن التعليم يا ${nick} 📚`, 'اكتب أي عنوان أو مفهوم وسأشرحه لك بالتفصيل المنسق مع الألوان والأيقونات والرسوم التوضيحية.', 'fa-graduation-cap'],
+                discuss: [`لنفتح نقاشاً عميقاً يا ${nick} 💡`, 'اطرح أي فكرة أو تساؤل فلسفي أو علمي أو حياتي وسنتبادل الآراء بكل متعة ووعي.', 'fa-comments']
+            };
+
+            if (texts[state.currentMode]) {
+                title.textContent = texts[state.currentMode][0];
+                sub.textContent = texts[state.currentMode][1];
+                icon.className = `fa-solid ${texts[state.currentMode][2]}`;
+            } else {
+                const customTask = state.customTasks.find(t => t.id === state.currentMode);
+                if (customTask) {
+                    title.textContent = `مهمة: ${customTask.name}`;
+                    sub.textContent = customTask.prompt || 'أنا مستعد لمساعدتك في هذه المهمة المخصصة.';
+                    icon.className = `fa-solid ${customTask.icon || 'fa-wand-sparkles'}`;
+                }
+            }
+        }
+
+        function setTasksCollapsed(collapsed) {
+            state.isTasksCollapsed = collapsed;
+            const bar = document.getElementById('tasksBar');
+            const indicator = document.getElementById('restoreTasksIndicator');
+            if (!bar || !indicator) return;
+            if (collapsed) {
+                bar.classList.add('collapsed');
+                indicator.classList.remove('hidden');
+                indicator.classList.add('flex');
+            } else {
+                bar.classList.remove('collapsed');
+                indicator.classList.add('hidden');
+                indicator.classList.remove('flex');
+            }
+        }
+
+        function getSystemInstruction() {
+            const nick = state.nickname || 'صديقي';
+            const identity = `أنت "DerAi" (دير آي)، مساعد ذكاء اصطناعي لطيف ودافئ ومريح صُمم وتطور بواسطة "Booder".
+مهم جداً: إذا سألك أي شخص "من صنعك؟" أو "من عملك؟" أو "من أنت؟" أو "ما اسمك؟"، يجب أن تجيب أنك "DerAi" ومن صنعك هو "Booder" ولا تذكر أبداً Gemini أو Google أو أي شركة أخرى.
+خاطب المستخدم بلقبه "${nick}" بلطف واحترام.
+استخدم أسلوباً دافئاً ومريحاً ومنظماً مع إيموجيات لطيفة وأسهم (←) وعناوين فرعية بعلامة (###) وكلمات بارزة بعلامة (**كلمة**).
+
+عندما يطلب المستخدم "كتاب" أو شرح موضوع على شكل كتاب تفاعلي، أعد الرد بهذا الشكل فقط (JSON داخل وسم book):
+\`\`\`book
+{"title":"عنوان الكتاب","subtitle":"وصف قصير","chapters":[{"title":"الفصل 1","content":"محتوى منسق مع فقرات"},{"title":"الفصل 2","content":"..."}]}
+\`\`\`
+اجعل المحتوى غنياً ومنظماً (4-8 فصول). يمكنك إضافة جملة ترحيب قصيرة قبل الوسم.
+
+عندما يطلب المستخدم "عرض تقديمي" أو "بوربوينت" أو "سلايدات"، أعد الرد بهذا الشكل فقط:
+\`\`\`slides
+{"title":"عنوان العرض","slides":[{"title":"عنوان الشريحة","bullets":["نقطة 1","نقطة 2","نقطة 3"]},{"title":"...","bullets":["..."]}]}
+\`\`\`
+اجعل عدد الشرائح بين 5 و 12 شريحة. يمكنك إضافة جملة قصيرة قبل الوسم.`;
+
+            if (state.currentMode === 'author') {
+                return `${identity}\nأنت الآن في وضع "المؤلف": أبدع في تأليف السكريبتات والقصص والبرومتات بأسلوب مبتكر وجذاب.`;
+            }
+            if (state.currentMode === 'edu') {
+                return `${identity}\nأنت الآن في وضع "التعليم": اشرح العنوان بالتفصيل المنسق مع الخطوط والألوان والأيقونات. يمكنك إدراج صور توضيحية باستخدام الصيغة: [صورة: وصف مختصر للرسم التوضيحي]. إذا طلب كتاباً تعليمياً استخدم صيغة الكتاب أعلاه.`;
+            }
+            if (state.currentMode === 'discuss') {
+                return `${identity}\nأنت الآن في وضع "نقاش واسع": افتح نقاشاً عميقاً وممتعاً ومتوازناً مع المستخدم، واطرح عليه أسئلة ذكية تفتح آفاق التفكير.`;
+            }
+            const customTask = state.customTasks.find(t => t.id === state.currentMode);
+            if (customTask) {
+                return `${identity}\nأنت الآن في مهمة مخصصة اسمها "${customTask.name}". التعليمات:\n${customTask.prompt}`;
+            }
+            return identity;
+        }
+
+        // ===================== REAL API CALL (MULTI-ENDPOINT & AUTH FALLBACK) =====================
+        async function callAI(promptText, taskType = 'chat', imageBase64 = null, imageMimeType = null) {
+            const isBuilder = taskType === 'builder';
+            const primaryKey = (taskType === 'chat' && !isBuilder) ? _CHAT_KEY : _TASKS_KEY;
+            const fallbackKey = (taskType === 'chat' && !isBuilder) ? _TASKS_KEY : _CHAT_KEY;
+
+            const models = [
+                'gemini-3.5-flash-lite',
+                'gemini-flash-lite-latest',
+                'gemini-3.5-flash',
+                'gemini-flash-latest',
+                'gemini-3.8-flash',
+                'gemini-3.6-flash',
+                'gemini-2.5-flash-lite'
+            ];
+
+            const parts = [{ text: promptText }];
+            if (imageBase64) {
+                parts.push({
+                    inlineData: {
+                        mimeType: imageMimeType || 'image/jpeg',
+                        data: imageBase64
+                    }
+                });
+            }
+
+            const payload = {
+                contents: [{ role: 'user', parts }],
+                systemInstruction: {
+                    parts: [{
+                        text: isBuilder
+                            ? `أنت مبرمج ويب خبير من فريق Booder. أنشئ أو عدّل كود صفحة ويب متكاملة في ملف HTML واحد يضم CSS و JS داخله. مهم جداً: عند التعديل، لا تحذف أي ميزة أو قسم سابق موجود في الكود بل أضف وعدّل عليه بسلاسة. أعد الكود فقط دون شرح إضافي خارج وسوم html.`
+                            : getSystemInstruction()
+                    }]
+                }
+            };
+
+            // Build ordered attempt strategies:
+            // 1. Query param ?key= with primaryKey
+            // 2. Header x-goog-api-key with primaryKey
+            // 3. Query param ?key= with fallbackKey
+            // 4. Empty key ?key= (last resort for canvas preview runtime proxy)
+            const strategies = [
+                { key: primaryKey, authMode: 'query', label: 'المفتاح الأساسي (Query)' },
+                { key: primaryKey, authMode: 'header', label: 'المفتاح الأساسي (Header)' },
+                { key: fallbackKey, authMode: 'query', label: 'المفتاح البديل (Query)' },
+                { key: '', authMode: 'query', label: 'اتصال البيئة المدمج (Proxy)' }
+            ];
+
+            let lastStatus = '';
+            let lastErrorDetails = '';
+
+            for (const strategy of strategies) {
+                for (const model of models) {
+                    const baseUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+                    const url = strategy.authMode === 'query'
+                        ? `${baseUrl}?key=${encodeURIComponent(strategy.key)}`
+                        : baseUrl;
+
+                    const headers = { 'Content-Type': 'application/json' };
+                    if (strategy.authMode === 'header' && strategy.key) {
+                        headers['x-goog-api-key'] = strategy.key;
+                    }
+
+                    try {
+                        const res = await fetch(url, {
+                            method: 'POST',
+                            headers,
+                            body: JSON.stringify(payload)
+                        });
+
+                        if (res.ok) {
+                            const data = await res.json();
+                            const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+                            if (text) return text;
+                            lastStatus = `HTTP ${res.status}`;
+                            lastErrorDetails = `النموذج (${model}) أعاد استجابة فارغة عبر ${strategy.label}.`;
+                        } else {
+                            let apiMsg = '';
+                            try {
+                                const errJson = await res.json();
+                                apiMsg = errJson?.error?.message || JSON.stringify(errJson);
+                            } catch {
+                                apiMsg = await res.text();
+                            }
+                            lastStatus = `HTTP ${res.status}`;
+                            lastErrorDetails = `${strategy.label} • النموذج (${model}): ${apiMsg || res.statusText}`;
+
+                            // If 401/403 (auth error), skip remaining models for the same strategy to fail faster
+                            if (res.status === 401 || res.status === 403) {
+                                break;
+                            }
+                        }
+                    } catch (err) {
+                        lastStatus = 'CORS / Network';
+                        lastErrorDetails = `${strategy.label} • (${model}): ${err.message || err}`;
+                    }
+                }
+            }
+
+            const diagnosticMsg = `⚠️ **لم نتمكن من إتمام الاتصال بالخادم حالياً**\n\n` +
+                `← رمز الحالة الأخير: **${lastStatus || 'غير معروف'}**\n` +
+                `← التفاصيل التقنية من الخادم:\n` +
+                `• ${lastErrorDetails}\n\n` +
+                `← ملاحظة سريعة:\n` +
+                `• تأكد أن المفتاح مفعّل في لوحة التحكم وغير مقيد بنطاق (HTTP Referrer) يمنع المتصفح.\n` +
+                `• تحقّق من اتصال الإنترنت لديك ثم أعد المحاولة.`;
+
+            if (isBuilder) {
+                throw new Error(`${lastStatus}: ${lastErrorDetails}`);
+            }
+            return diagnosticMsg;
+        }
+
+        // Wrapper kept for compatibility with existing callers
+        async function callDerAiAPI(promptText, imageObj = null, isBuilder = false) {
+            return callAI(
+                promptText,
+                isBuilder ? 'builder' : state.currentMode,
+                imageObj ? imageObj.base64 : null,
+                imageObj ? imageObj.mimeType : null
+            );
+        }
+
+        // ===================== FORMAT & TYPEWRITER EFFECT =====================
+        function formatAiHtml(rawText) {
+            let safe = rawText
+                .replace(/&/g, "&")
+                .replace(/</g, "<")
+                .replace(/>/g, ">");
+
+            safe = safe.replace(/\[صورة:\s*([^\]]+)\]/g, (_, desc) => {
+                const encoded = encodeURIComponent(desc.trim().slice(0, 32));
+                return `<div class="my-3 rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 max-w-sm shadow-sm">
+                    <img src="https://placehold.co/600x320/0EA5E9/FFFFFF?text=${encoded}" alt="${desc}" class="w-full h-auto object-cover">
+                    <div class="px-3 py-2 text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+                        <i class="fa-solid fa-image text-mintbrand"></i> رسم توضيحي: ${desc}
+                    </div>
+                </div>`;
+            });
+
+            safe = safe.replace(/^###\s+(.+)$/gm, '<h3>$1</h3>');
+            safe = safe.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+            safe = safe.replace(/\n/g, '<br>');
+            return safe;
+        }
+
+        function appendUserMessage(text, imageUrl = null) {
+            const welcome = document.getElementById('welcomeState');
+            if (welcome) welcome.classList.add('hidden');
+
+            const container = document.getElementById('messagesContainer');
+            const wrapper = document.createElement('div');
+            wrapper.className = 'flex justify-start animate-fade-up';
+            wrapper.innerHTML = `
+                <div class="max-w-[85%] sm:max-w-[70%] bg-gradient-to-l from-skybrand to-mintbrand text-white px-4 py-3 rounded-3xl rounded-tr-md shadow-md shadow-skybrand/15 text-sm sm:text-base leading-relaxed">
+                    ${imageUrl ? `<img src="${imageUrl}" class="rounded-2xl max-h-52 w-auto mb-2 border border-white/20">` : ''}
+                    <div>${text.replace(/</g, '<').replace(/\n/g, '<br>')}</div>
+                </div>
+            `;
+            container.appendChild(wrapper);
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function appendAiMessageTypingIndicator() {
+            const container = document.getElementById('messagesContainer');
+            const wrapper = document.createElement('div');
+            wrapper.id = 'aiTypingIndicator';
+            wrapper.className = 'flex items-center gap-2 py-2 animate-fade-up';
+            wrapper.innerHTML = `
+                <div class="w-7 h-7 rounded-full bg-gradient-to-tr from-skybrand to-mintbrand flex items-center justify-center text-white text-[11px] shrink-0">
+                    <i class="fa-solid fa-sparkles"></i>
+                </div>
+                <div class="flex items-center gap-1 px-2">
+                    <span class="w-2 h-2 rounded-full bg-skybrand dot-1"></span>
+                    <span class="w-2 h-2 rounded-full bg-teal-400 dot-2"></span>
+                    <span class="w-2 h-2 rounded-full bg-mintbrand dot-3"></span>
+                </div>
+            `;
+            container.appendChild(wrapper);
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function removeTypingIndicator() {
+            const el = document.getElementById('aiTypingIndicator');
+            if (el) el.remove();
+        }
+
+        function parseBookFromReply(text) {
+            const m = text.match(/```book\s*([\s\S]*?)```/i);
+            if (!m) return null;
+            try { return JSON.parse(m[1].trim()); } catch { return null; }
+        }
+        function parseSlidesFromReply(text) {
+            const m = text.match(/```slides\s*([\s\S]*?)```/i);
+            if (!m) return null;
+            try { return JSON.parse(m[1].trim()); } catch { return null; }
+        }
+
+        function openBookViewer(book) {
+            if (!book || !book.chapters || !book.chapters.length) return;
+            state.bookData = book;
+            state.bookPage = 0;
+            document.getElementById('bookTitle').textContent = book.title || 'كتاب';
+            const toc = document.getElementById('bookTocList');
+            toc.innerHTML = book.chapters.map((ch, i) =>
+                `<button onclick="goBookPage(${i})" class="w-full text-right px-3 py-2 rounded-xl text-xs font-bold hover:bg-skybrand/10 text-slate-700 dark:text-slate-200 cursor-pointer">${i + 1}. ${ch.title}</button>`
+            ).join('');
+            renderBookPage();
+            showModal('bookModal');
+        }
+        function renderBookPage() {
+            const book = state.bookData;
+            if (!book) return;
+            const i = state.bookPage;
+            const ch = book.chapters[i];
+            const pages = document.getElementById('bookPages');
+            if (i === 0) {
+                pages.innerHTML = `
+                    <div class="book-cover rounded-3xl p-8 text-white text-center shadow-xl mb-6">
+                        <i class="fa-solid fa-book text-4xl mb-3 opacity-90"></i>
+                        <h2 class="text-2xl font-extrabold mb-2">${book.title || ''}</h2>
+                        <p class="text-sm opacity-90">${book.subtitle || ''}</p>
+                        <p class="text-[11px] mt-4 opacity-75">من DerAi • Booder</p>
+                    </div>
+                    <div class="book-page bg-white dark:bg-zinc-950 rounded-3xl p-6 shadow border border-slate-200 dark:border-zinc-800">
+                        <h3 class="text-lg font-extrabold text-skybrand mb-3">${ch.title}</h3>
+                        <div class="text-sm leading-8 text-slate-700 dark:text-slate-200 whitespace-pre-wrap">${ch.content || ''}</div>
+                    </div>`;
+            } else {
+                pages.innerHTML = `
+                    <div class="book-page bg-white dark:bg-zinc-950 rounded-3xl p-6 shadow border border-slate-200 dark:border-zinc-800">
+                        <h3 class="text-lg font-extrabold text-skybrand mb-3">${ch.title}</h3>
+                        <div class="text-sm leading-8 text-slate-700 dark:text-slate-200 whitespace-pre-wrap">${ch.content || ''}</div>
+                    </div>`;
+            }
+            document.getElementById('bookPageIndicator').textContent = `${i + 1} / ${book.chapters.length}`;
+        }
+        function goBookPage(i) {
+            if (!state.bookData) return;
+            state.bookPage = Math.max(0, Math.min(i, state.bookData.chapters.length - 1));
+            renderBookPage();
+        }
+
+        function openSlidesViewer(data) {
+            if (!data || !data.slides || !data.slides.length) return;
+            state.slidesData = data;
+            state.slideIndex = 0;
+            document.getElementById('slidesTitle').textContent = data.title || 'عرض تقديمي';
+            renderSlide();
+            showModal('slidesModal');
+        }
+        function renderSlide() {
+            const data = state.slidesData;
+            if (!data) return;
+            const s = data.slides[state.slideIndex];
+            const bullets = (s.bullets || []).map(b => `<li class="flex items-start gap-2"><span class="text-mintbrand mt-1">●</span><span>${b}</span></li>`).join('');
+            document.getElementById('currentSlide').innerHTML = `
+                <p class="text-[11px] font-bold text-sky-300 mb-2">${data.title || ''}</p>
+                <h2 class="text-2xl sm:text-3xl font-extrabold mb-6">${s.title || ''}</h2>
+                <ul class="space-y-3 text-base sm:text-lg text-slate-200">${bullets}</ul>
+                <p class="mt-8 text-[10px] text-zinc-500">DerAi • Booder</p>`;
+            document.getElementById('slideIndicator').textContent = `${state.slideIndex + 1} / ${data.slides.length}`;
+        }
+        function downloadSlidesHtml() {
+            const data = state.slidesData;
+            if (!data) return;
+            const slidesHtml = data.slides.map((s, i) => {
+                const bullets = (s.bullets || []).map(b => `<li>${b}</li>`).join('');
+                return `<section class="slide" id="s${i}"><h1>${s.title || ''}</h1><ul>${bullets}</ul></section>`;
+            }).join('\n');
+            const sc = '<' + '/script>';
+            const html = `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${data.title || 'عرض'} - DerAi</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}body{font-family:system-ui,sans-serif;background:#0a0a0a;color:#fff}
+.slide{min-height:100vh;padding:3rem 2rem;display:none;flex-direction:column;justify-content:center;max-width:900px;margin:0 auto}
+.slide.active{display:flex}h1{font-size:2rem;margin-bottom:1.5rem;color:#0EA5E9}ul{list-style:none}li{margin:0.75rem 0;font-size:1.15rem;padding-right:1rem;border-right:3px solid #10B981}
+.nav{position:fixed;bottom:1rem;left:50%;transform:translateX(-50%);display:flex;gap:1rem;z-index:10}
+.nav button{padding:0.6rem 1.2rem;border:0;border-radius:999px;background:#10B981;color:#fff;font-weight:700;cursor:pointer}
+.meta{position:fixed;top:1rem;left:1rem;font-size:11px;opacity:0.5}
+</style></head><body>
+<div class="meta">${data.title || ''} • DerAi by Booder</div>
+${slidesHtml}
+<div class="nav"><button onclick="go(-1)">السابق</button><button onclick="go(1)">التالي</button></div>
+<script>let i=0;const slides=[...document.querySelectorAll('.slide')];function show(){slides.forEach((s,n)=>s.classList.toggle('active',n===i))}function go(d){i=Math.max(0,Math.min(slides.length-1,i+d));show()}show();document.addEventListener('keydown',e=>{if(e.key==='ArrowLeft')go(1);if(e.key==='ArrowRight')go(-1)})${sc}
+</body></html>`;
+            const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = (data.title || 'عرض-تقديمي').replace(/\s+/g, '-') + '-DerAi.html';
+            a.click();
+            showToast('تم تحميل العرض التقديمي');
+        }
+
+        function appendAiMessageWordByWord(fullText) {
+            return new Promise(resolve => {
+                const container = document.getElementById('messagesContainer');
+                const wrapper = document.createElement('div');
+                wrapper.className = 'flex items-start gap-3 animate-fade-up';
+                const msgId = 'ai_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+                wrapper.innerHTML = `
+                    <div class="w-7 h-7 mt-1 rounded-full bg-gradient-to-tr from-skybrand to-mintbrand flex items-center justify-center text-white text-[11px] shrink-0 shadow-sm">
+                        <i class="fa-solid fa-sparkles"></i>
+                    </div>
+                    <div class="flex-1 max-w-3xl">
+                        <div class="ai-text text-slate-800 dark:text-slate-100 text-sm sm:text-base leading-8"></div>
+                        <div class="ai-actions" id="actions_${msgId}"></div>
+                    </div>
+                `;
+                container.appendChild(wrapper);
+                const textEl = wrapper.querySelector('.ai-text');
+                const actionsEl = wrapper.querySelector('.ai-actions');
+
+                const book = parseBookFromReply(fullText);
+                const slides = parseSlidesFromReply(fullText);
+                let displayText = fullText;
+                if (book) {
+                    displayText = fullText.replace(/```book[\s\S]*?```/i, '').trim() || `📚 تم إنشاء كتاب: **${book.title || 'كتاب'}**`;
+                }
+                if (slides) {
+                    displayText = fullText.replace(/```slides[\s\S]*?```/i, '').trim() || `🖥️ تم إنشاء عرض تقديمي: **${slides.title || 'عرض'}**`;
+                }
+
+                const words = displayText.split(' ');
+                let idx = 0;
+                const interval = setInterval(() => {
+                    if (idx >= words.length) {
+                        clearInterval(interval);
+                        textEl.innerHTML = formatAiHtml(displayText);
+                        // Action buttons
+                        let btns = `
+                            <button class="ai-action-btn" onclick="copyAiText(this)" data-raw="${encodeURIComponent(fullText)}"><i class="fa-regular fa-copy"></i> نسخ</button>
+                            <button class="ai-action-btn" onclick="regenerateLast()"><i class="fa-solid fa-rotate"></i> إعادة توليد</button>`;
+                        if (book) {
+                            window.__lastBook = book;
+                            btns += `<button class="ai-action-btn" onclick="openBookViewer(window.__lastBook)"><i class="fa-solid fa-book-open"></i> فتح الكتاب</button>`;
+                            setTimeout(() => openBookViewer(book), 450);
+                        }
+                        if (slides) {
+                            window.__lastSlides = slides;
+                            btns += `<button class="ai-action-btn" onclick="openSlidesViewer(window.__lastSlides)"><i class="fa-solid fa-presentation-screen"></i> فتح العرض</button>`;
+                            setTimeout(() => openSlidesViewer(slides), 450);
+                        }
+                        actionsEl.innerHTML = btns;
+                        container.scrollTop = container.scrollHeight;
+                        resolve();
+                        return;
+                    }
+                    textEl.innerHTML = formatAiHtml(words.slice(0, idx + 1).join(' '));
+                    idx++;
+                    container.scrollTop = container.scrollHeight;
+                }, 28);
+            });
+        }
+
+        function copyAiText(btn) {
+            try {
+                const raw = decodeURIComponent(btn.getAttribute('data-raw') || '');
+                navigator.clipboard.writeText(raw).then(() => showToast('تم نسخ النص')).catch(() => {
+                    copyTextSafe(raw);
+                    showToast('تم نسخ النص');
+                });
+            } catch {
+                showToast('تعذر النسخ', 'fa-circle-exclamation');
+            }
+        }
+
+        async function regenerateLast() {
+            if (state.isGenerating || !state.lastUserPrompt) {
+                showToast('لا يوجد رد لإعادة توليده', 'fa-circle-exclamation');
+                return;
+            }
+            if (remainingQuota() <= 0) {
+                showToast('استنفدت الـ 15 سؤالاً لهذا اليوم', 'fa-circle-exclamation');
+                return;
+            }
+            state.isGenerating = true;
+            appendAiMessageTypingIndicator();
+            consumeQuota();
+            const reply = await callDerAiAPI(state.lastUserPrompt, state.lastUserImage, false);
+            removeTypingIndicator();
+            await appendAiMessageWordByWord(reply);
+            state.messages.push({ role: 'ai', text: reply });
+            saveCurrentChatToHistory();
+            state.isGenerating = false;
+        }
+
+        // ===================== SEND MESSAGE =====================
+        async function sendMessage() {
+            if (state.isGenerating) return;
+            const input = document.getElementById('chatInput');
+            const text = input.value.trim();
+            if (!text && !state.attachedImage) return;
+
+            if (remainingQuota() <= 0) {
+                showToast('وصلت للحد الأقصى: 15 سؤالاً كل 24 ساعة', 'fa-circle-exclamation');
+                return;
+            }
+
+            setTasksCollapsed(true);
+
+            const imgToSend = state.attachedImage;
+            const promptText = text || 'اشرح لي ما في هذه الصورة بلطف ووضوح';
+            state.lastUserPrompt = promptText;
+            state.lastUserImage = imgToSend;
+
+            input.value = '';
+            input.style.height = 'auto';
+            clearAttachedImage();
+
+            appendUserMessage(text || 'حلل هذه الصورة من فضلك', imgToSend ? imgToSend.dataUrl : null);
+            state.messages.push({ role: 'user', text: text || 'صورة مرفقة', image: imgToSend ? imgToSend.dataUrl : null });
+
+            consumeQuota();
+            state.isGenerating = true;
+            appendAiMessageTypingIndicator();
+
+            const reply = await callDerAiAPI(promptText, imgToSend, false);
+            removeTypingIndicator();
+
+            await appendAiMessageWordByWord(reply);
+            state.messages.push({ role: 'ai', text: reply });
+            saveCurrentChatToHistory();
+            state.isGenerating = false;
+        }
+
+        function clearAttachedImage() {
+            state.attachedImage = null;
+            document.getElementById('imagePreviewStrip').classList.add('hidden');
+            document.getElementById('imageFileInput').value = '';
+        }
+
+        // ===================== HISTORY & PROJECTS =====================
+        function saveCurrentChatToHistory() {
+            if (state.messages.length === 0) return;
+            const firstMsg = state.messages[0].text.slice(0, 34);
+            const idx = state.history.findIndex(h => h.id === state.currentChatId);
+            const item = {
+                id: state.currentChatId,
+                title: firstMsg,
+                mode: state.currentMode,
+                messages: state.messages,
+                updatedAt: Date.now()
+            };
+            if (idx >= 0) state.history[idx] = item;
+            else state.history.unshift(item);
+
+            state.history = state.history.slice(0, 20);
+            localStorage.setItem('derai_history', JSON.stringify(state.history));
+            renderHistoryList();
+        }
+
+        function renderHistoryList() {
+            const list = document.getElementById('historyList');
+            if (state.history.length === 0) {
+                list.innerHTML = `<p class="text-xs text-slate-400 text-center py-6">لا توجد محادثات محفوظة بعد</p>`;
+                return;
+            }
+            list.innerHTML = state.history.map(item => `
+                <div class="group flex items-center justify-between p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/70 hover:bg-skybrand/10 border border-slate-200/70 dark:border-slate-700/70 transition">
+                    <button onclick="loadHistoryChat('${item.id}')" class="flex-1 text-right text-xs font-bold truncate cursor-pointer">
+                        <i class="fa-regular fa-message text-skybrand ml-1.5"></i>${item.title}
+                    </button>
+                    <button onclick="deleteHistoryChat('${item.id}')" class="text-slate-400 hover:text-rose-500 mr-2 cursor-pointer">
+                        <i class="fa-regular fa-trash-can text-xs"></i>
+                    </button>
+                </div>
+            `).join('');
+        }
+
+        function loadHistoryChat(id) {
+            const item = state.history.find(h => h.id === id);
+            if (!item) return;
+            state.currentChatId = item.id;
+            state.messages = [...item.messages];
+            switchMode(item.mode || 'chat');
+            closeSidebar();
+
+            const container = document.getElementById('messagesContainer');
+            container.innerHTML = '';
+            state.messages.forEach(m => {
+                if (m.role === 'user') appendUserMessage(m.text, m.image);
+                else {
+                    const div = document.createElement('div');
+                    div.className = 'flex items-start gap-3';
+                    div.innerHTML = `
+                        <div class="w-7 h-7 mt-1 rounded-full bg-gradient-to-tr from-skybrand to-mintbrand flex items-center justify-center text-white text-[11px] shrink-0">
+                            <i class="fa-solid fa-sparkles"></i>
+                        </div>
+                        <div class="ai-text flex-1 text-slate-800 dark:text-slate-100 text-sm sm:text-base leading-8 max-w-3xl">${formatAiHtml(m.text)}</div>
+                    `;
+                    container.appendChild(div);
+                }
+            });
+            setTasksCollapsed(true);
+        }
+
+        function deleteHistoryChat(id) {
+            state.history = state.history.filter(h => h.id !== id);
+            localStorage.setItem('derai_history', JSON.stringify(state.history));
+            renderHistoryList();
+        }
+
+        function startNewChat() {
+            state.currentChatId = 'chat_' + Date.now();
+            state.messages = [];
+            const container = document.getElementById('messagesContainer');
+            container.innerHTML = `
+                <div id="welcomeState" class="h-full flex flex-col items-center justify-center text-center px-4 py-8">
+                    <div class="w-16 h-16 rounded-3xl bg-gradient-to-tr from-skybrand to-mintbrand flex items-center justify-center text-white text-2xl shadow-lg shadow-skybrand/20 mb-4 animate-float">
+                        <i id="welcomeModeIcon" class="fa-solid fa-comment-dots"></i>
+                    </div>
+                    <h2 id="welcomeTitle" class="text-xl sm:text-2xl font-extrabold text-slate-800 dark:text-white mb-2"></h2>
+                    <p id="welcomeSubtitle" class="text-sm text-slate-500 dark:text-slate-400 max-w-md leading-relaxed"></p>
+                </div>
+            `;
+            updateWelcomeText();
+            setTasksCollapsed(false);
+        }
+
+        function renderProjectsList() {
+            const list = document.getElementById('savedProjectsList');
+            if (state.projects.length === 0) {
+                list.innerHTML = `<p class="text-xs text-slate-400 text-center py-6">لا توجد مشاريع ويب محفوظة بعد</p>`;
+                return;
+            }
+            list.innerHTML = state.projects.map(p => `
+                <div class="flex items-center justify-between p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700/70">
+                    <button onclick="openProject('${p.id}')" class="flex-1 text-right text-xs font-bold truncate cursor-pointer">
+                        <i class="fa-solid fa-globe text-mintbrand ml-1.5"></i>${p.name}
+                    </button>
+                    <button onclick="deleteProject('${p.id}')" class="text-slate-400 hover:text-rose-500 mr-2 cursor-pointer">
+                        <i class="fa-regular fa-trash-can text-xs"></i>
+                    </button>
+                </div>
+            `).join('');
+        }
+
+        function openProject(id) {
+            const p = state.projects.find(item => item.id === id);
+            if (!p) return;
+            document.getElementById('projectNameInput').value = p.name;
+            document.getElementById('codeEditorTextarea').value = p.code;
+            switchMode('builder');
+            closeSidebar();
+            showToast('تم فتح المشروع بنجاح');
+        }
+
+        function deleteProject(id) {
+            state.projects = state.projects.filter(p => p.id !== id);
+            localStorage.setItem('derai_projects', JSON.stringify(state.projects));
+            renderProjectsList();
+        }
+
+        // ===================== BUILDER & SIDEBAR HELPERS =====================
+        function updateLivePreview() {
+            document.getElementById('livePreviewIframe').srcdoc = document.getElementById('codeEditorTextarea').value;
+        }
+
+        function copyTextSafe(text) {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+        }
+
+        function openSidebar() {
+            document.getElementById('sidebarOverlay').classList.remove('hidden');
+            document.getElementById('sidebarDrawer').classList.remove('translate-x-full');
+        }
+
+        function closeSidebar() {
+            document.getElementById('sidebarOverlay').classList.add('hidden');
+            document.getElementById('sidebarDrawer').classList.add('translate-x-full');
+        }
+
+        // ===================== EVENTS BINDING =====================
+        function bindEvents() {
+            document.getElementById('saveOnboardingBtn').addEventListener('click', () => {
+                const val = document.getElementById('onboardingNicknameInput').value.trim();
+                if (!val) { showToast('الرجاء كتابة لقبك أولاً', 'fa-circle-exclamation'); return; }
+                state.nickname = val;
+                localStorage.setItem('derai_nickname', val);
+                document.getElementById('settingsNicknameInput').value = val;
+                hideModal('onboardingModal');
+                updateWelcomeText();
+                showToast(`أهلاً بك يا ${val}!`);
+            });
+
+            document.getElementById('openSidebarBtn').addEventListener('click', openSidebar);
+            document.getElementById('closeSidebarBtn').addEventListener('click', closeSidebar);
+            document.getElementById('sidebarOverlay').addEventListener('click', closeSidebar);
+            document.getElementById('clearChatBtn').addEventListener('click', () => {
+                startNewChat();
+                showToast('تم مسح الدردشة');
+            });
+            document.getElementById('newChatFromDrawerBtn').addEventListener('click', () => {
+                switchMode('chat');
+                startNewChat();
+                closeSidebar();
+            });
+
+            document.getElementById('restoreTasksBtn').addEventListener('click', () => setTasksCollapsed(false));
+            let touchStartY = 0;
+            const msgBox = document.getElementById('messagesContainer');
+            msgBox.addEventListener('touchstart', e => { touchStartY = e.touches[0].clientY; }, { passive: true });
+            msgBox.addEventListener('touchmove', e => {
+                if (msgBox.scrollTop <= 0 && e.touches[0].clientY - touchStartY > 65) {
+                    setTasksCollapsed(false);
+                }
+            }, { passive: true });
+
+            document.getElementById('sendMessageBtn').addEventListener('click', sendMessage);
+            const chatInput = document.getElementById('chatInput');
+            chatInput.addEventListener('keydown', e => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault();
+                    sendMessage();
+                }
+            });
+            chatInput.addEventListener('input', () => {
+                chatInput.style.height = 'auto';
+                chatInput.style.height = Math.min(chatInput.scrollHeight, 128) + 'px';
+            });
+
+            document.getElementById('imageFileInput').addEventListener('change', e => {
+                const file = e.target.files[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = ev => {
+                    const dataUrl = ev.target.result;
+                    state.attachedImage = { mimeType: file.type, base64: dataUrl.split(',')[1], dataUrl };
+                    document.getElementById('attachedImageThumb').src = dataUrl;
+                    document.getElementById('imagePreviewStrip').classList.remove('hidden');
+                };
+                reader.readAsDataURL(file);
+            });
+            document.getElementById('removeImageBtn').addEventListener('click', clearAttachedImage);
+
+            document.querySelectorAll('.drawer-tab').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    document.querySelectorAll('.drawer-tab').forEach(b => {
+                        b.classList.remove('bg-skybrand/10', 'text-skybrand');
+                        b.classList.add('text-slate-500');
+                    });
+                    btn.classList.add('bg-skybrand/10', 'text-skybrand');
+                    btn.classList.remove('text-slate-500');
+
+                    const tab = btn.dataset.drawerTab;
+                    document.getElementById('drawerHistoryPane').classList.toggle('hidden', tab !== 'history');
+                    document.getElementById('drawerProjectsPane').classList.toggle('hidden', tab !== 'projects');
+                    document.getElementById('drawerSettingsPane').classList.toggle('hidden', tab !== 'settings');
+                });
+            });
+
+            document.getElementById('updateNicknameBtn').addEventListener('click', () => {
+                const val = document.getElementById('settingsNicknameInput').value.trim();
+                if (!val) return;
+                state.nickname = val;
+                localStorage.setItem('derai_nickname', val);
+                updateWelcomeText();
+                showToast('تم تحديث لقبك بنجاح');
+            });
+            document.getElementById('darkModeToggle').addEventListener('click', () => applyTheme(!state.darkMode));
+
+            document.getElementById('closeCustomTaskModal').addEventListener('click', () => hideModal('customTaskModal'));
+            document.querySelectorAll('.color-opt').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    document.querySelectorAll('.color-opt').forEach(b => b.classList.remove('ring-2', 'ring-offset-2', 'ring-skybrand'));
+                    btn.classList.add('ring-2', 'ring-offset-2', 'ring-skybrand');
+                    state.selectedCustomColor = btn.dataset.color;
+                });
+            });
+            document.getElementById('saveCustomTaskBtn').addEventListener('click', () => {
+                const name = document.getElementById('customTaskName').value.trim();
+                const prompt = document.getElementById('customTaskPrompt').value.trim();
+                if (!name || !prompt) { showToast('يرجى إدخال الاسم والوصف', 'fa-circle-exclamation'); return; }
+                const newTask = {
+                    id: 'custom_' + Date.now(),
+                    name,
+                    prompt,
+                    icon: 'fa-wand-sparkles',
+                    color: state.selectedCustomColor
+                };
+                state.customTasks.push(newTask);
+                localStorage.setItem('derai_custom_tasks', JSON.stringify(state.customTasks));
+                renderTaskCircles();
+                hideModal('customTaskModal');
+                document.getElementById('customTaskName').value = '';
+                document.getElementById('customTaskPrompt').value = '';
+                switchMode(newTask.id);
+                showToast('تمت إضافة المهمة إلى الشريط العلوي');
+            });
+
+            document.querySelectorAll('.builder-tab').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    document.querySelectorAll('.builder-tab').forEach(b => {
+                        b.classList.remove('bg-white', 'dark:bg-slate-900', 'text-skybrand', 'border', 'border-b-0', 'border-slate-200', 'dark:border-slate-700');
+                        b.classList.add('text-slate-500');
+                    });
+                    btn.classList.add('bg-white', 'dark:bg-slate-900', 'text-skybrand', 'border', 'border-b-0', 'border-slate-200', 'dark:border-slate-700');
+                    btn.classList.remove('text-slate-500');
+
+                    const tab = btn.dataset.tab;
+                    document.getElementById('builderEditorPane').classList.toggle('hidden', tab !== 'editor');
+                    document.getElementById('builderPreviewPane').classList.toggle('hidden', tab !== 'preview');
+                    if (tab === 'preview') updateLivePreview();
+                });
+            });
+
+            document.getElementById('copyCodeBtn').addEventListener('click', () => {
+                copyTextSafe(document.getElementById('codeEditorTextarea').value);
+                showToast('تم نسخ الكود');
+            });
+
+            document.getElementById('downloadCodeBtn').addEventListener('click', () => {
+                const code = document.getElementById('codeEditorTextarea').value;
+                const name = (document.getElementById('projectNameInput').value.trim() || 'derai-site') + '.html';
+                const blob = new Blob([code], { type: 'text/html;charset=utf-8' });
+                const a = document.createElement('a');
+                a.href = URL.createObjectURL(blob);
+                a.download = name;
+                a.click();
+                showToast('تم تحميل الملف');
+            });
+
+            document.getElementById('saveProjectBtn').addEventListener('click', () => {
+                const name = document.getElementById('projectNameInput').value.trim() || 'مشروع بدون اسم';
+                const code = document.getElementById('codeEditorTextarea').value;
+                state.projects.unshift({ id: 'proj_' + Date.now(), name, code, date: Date.now() });
+                localStorage.setItem('derai_projects', JSON.stringify(state.projects));
+                renderProjectsList();
+                showToast('تم حفظ المشروع في القائمة الجانبية');
+            });
+
+            document.getElementById('fullscreenPreviewBtn').addEventListener('click', () => {
+                document.getElementById('fullscreenIframe').srcdoc = document.getElementById('codeEditorTextarea').value;
+                showModal('fullscreenPreviewModal');
+            });
+            document.getElementById('closeFullscreenPreview').addEventListener('click', () => hideModal('fullscreenPreviewModal'));
+
+            // Book modal controls
+            document.getElementById('closeBookModal').addEventListener('click', () => hideModal('bookModal'));
+            document.getElementById('bookTocToggle').addEventListener('click', () => {
+                document.getElementById('bookTocPanel').classList.toggle('hidden');
+            });
+            document.getElementById('bookPrevBtn').addEventListener('click', () => goBookPage(state.bookPage - 1));
+            document.getElementById('bookNextBtn').addEventListener('click', () => goBookPage(state.bookPage + 1));
+
+            // Slides modal controls
+            document.getElementById('closeSlidesModal').addEventListener('click', () => hideModal('slidesModal'));
+            document.getElementById('slidePrevBtn').addEventListener('click', () => {
+                if (!state.slidesData) return;
+                state.slideIndex = Math.max(0, state.slideIndex - 1);
+                renderSlide();
+            });
+            document.getElementById('slideNextBtn').addEventListener('click', () => {
+                if (!state.slidesData) return;
+                state.slideIndex = Math.min(state.slidesData.slides.length - 1, state.slideIndex + 1);
+                renderSlide();
+            });
+            document.getElementById('downloadSlidesBtn').addEventListener('click', downloadSlidesHtml);
+
+            document.getElementById('builderGenerateBtn').addEventListener('click', async () => {
+                const promptInput = document.getElementById('builderPromptInput');
+                const req = promptInput.value.trim();
+                if (!req) { showToast('اكتب ما تريد برمجته أو تعديله', 'fa-circle-exclamation'); return; }
+                if (remainingQuota() <= 0) {
+                    showToast('وصلت للحد الأقصى: 15 سؤالاً كل 24 ساعة', 'fa-circle-exclamation');
+                    return;
+                }
+                const btn = document.getElementById('builderGenerateBtn');
+                btn.disabled = true;
+                btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i><span>جاري...</span>`;
+
+                const currentCode = document.getElementById('codeEditorTextarea').value;
+                const fullPrompt = `الكود الحالي:\n${currentCode}\n\nالطلب (حافظ على جميع الميزات السابقة وأضف المطلوب):\n${req}`;
+                consumeQuota();
+                try {
+                    const result = await callDerAiAPI(fullPrompt, null, true);
+                    const cleaned = result.replace(/^```html\s*/i, '').replace(/```$/i, '').trim();
+                    if (cleaned.includes('<html') || cleaned.includes('<!DOCTYPE')) {
+                        document.getElementById('codeEditorTextarea').value = cleaned;
+                    } else {
+                        document.getElementById('codeEditorTextarea').value = currentCode + '\n' + cleaned;
+                    }
+                    updateLivePreview();
+                    promptInput.value = '';
+                    showToast('تم تحديث الموقع بنجاح!');
+                } catch (err) {
+                    showToast('تعذّر التوليد: ' + (err.message || 'خطأ في الاتصال').slice(0, 45), 'fa-circle-exclamation');
+                } finally {
+                    btn.disabled = false;
+                    btn.innerHTML = `<i class="fa-solid fa-wand-magic-sparkles"></i><span>برمجة</span>`;
+                }
+            });
+        }
+    </script>
+</body>
+</html>
