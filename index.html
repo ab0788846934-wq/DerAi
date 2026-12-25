@@ -9,6 +9,8 @@
 
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
+    <!-- jsPDF: توليد ملفات PDF داخل المتصفح للكتاب والعرض والمستند -->
+    <script defer src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <script>
         tailwind.config = {
             darkMode: 'class',
@@ -871,6 +873,9 @@
                 <span id="bookTitle" class="text-sm font-extrabold truncate">كتاب</span>
             </div>
             <div class="flex items-center gap-2">
+                <button id="downloadBookBtn" class="px-2.5 py-1 rounded-lg bg-mintbrand text-white text-xs font-bold cursor-pointer">
+                    <i class="fa-solid fa-file-pdf"></i> تحميل PDF
+                </button>
                 <button id="bookTocToggle" class="px-2.5 py-1 rounded-lg bg-skybrand/10 text-skybrand text-xs font-bold cursor-pointer">
                     <i class="fa-solid fa-list"></i> الفهرس
                 </button>
@@ -904,7 +909,7 @@
             </div>
             <div class="flex items-center gap-2">
                 <button id="downloadSlidesBtn" class="px-3 py-1 rounded-lg bg-mintbrand text-white text-xs font-bold cursor-pointer">
-                    <i class="fa-solid fa-download"></i> تحميل
+                    <i class="fa-solid fa-file-pdf"></i> تحميل PDF
                 </button>
                 <button id="closeSlidesModal" class="px-3 py-1 rounded-lg bg-rose-500 hover:bg-rose-600 text-white text-xs font-bold cursor-pointer">
                     إغلاق
@@ -931,7 +936,7 @@
             </div>
             <div class="flex items-center gap-2">
                 <button id="downloadDocBtn" class="px-3 py-1 rounded-lg bg-mintbrand text-white text-xs font-bold cursor-pointer">
-                    <i class="fa-solid fa-download"></i> تحميل
+                    <i class="fa-solid fa-file-pdf"></i> تحميل PDF
                 </button>
                 <button id="closeDocModal" class="px-3 py-1 rounded-lg bg-rose-500 hover:bg-rose-600 text-white text-xs font-bold cursor-pointer">
                     إغلاق
@@ -1800,12 +1805,7 @@ ${slidesHtml}
 <div class="nav"><button onclick="go(-1)">السابق</button><button onclick="go(1)">التالي</button></div>
 <script>let i=0;const slides=[...document.querySelectorAll('.slide')];function show(){slides.forEach((s,n)=>s.classList.toggle('active',n===i))}function go(d){i=Math.max(0,Math.min(slides.length-1,i+d));show()}show();document.addEventListener('keydown',e=>{if(e.key==='ArrowLeft')go(1);if(e.key==='ArrowRight')go(-1)})${sc}
 </body></html>`;
-            const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
-            const a = document.createElement('a');
-            a.href = URL.createObjectURL(blob);
-            a.download = (data.title || 'عرض-تقديمي').replace(/\s+/g, '-') + '-DerAi.html';
-            a.click();
-            showToast('تم تحميل العرض التقديمي');
+            downloadSlidesPdf(data);
         }
 
 
@@ -1846,7 +1846,7 @@ ${slidesHtml}
                         <i class="fa-solid fa-eye ml-0.5"></i>فتح
                     </button>
                     <button class="flex-1 px-2.5 py-2 rounded-xl bg-mintbrand text-white text-[11px] font-extrabold shadow hover:opacity-90 active:scale-95 transition cursor-pointer" onclick="downloadRegisteredFile('${fileId}')">
-                        <i class="fa-solid fa-download ml-0.5"></i>تحميل
+                        <i class="fa-solid fa-file-pdf ml-0.5"></i>تحميل PDF
                     </button>
                 </div>
             </div>`;
@@ -1863,9 +1863,9 @@ ${slidesHtml}
         function downloadRegisteredFile(fileId) {
             const entry = state.fileRegistry[fileId];
             if (!entry) { showToast('تعذّر تحميل الملف', 'fa-circle-exclamation'); return; }
-            if (entry.kind === 'book') downloadBookHtml(entry.data);
-            else if (entry.kind === 'slides') { state.slidesData = entry.data; downloadSlidesHtml(); }
-            else if (entry.kind === 'doc') downloadDocHtml(entry.data);
+            if (entry.kind === 'book') downloadBookPdf(entry.data);
+            else if (entry.kind === 'slides') downloadSlidesPdf(entry.data);
+            else if (entry.kind === 'doc') downloadDocPdf(entry.data);
         }
 
         function downloadBlob(content, filename, type = 'text/html;charset=utf-8') {
@@ -1875,6 +1875,265 @@ ${slidesHtml}
             a.download = filename;
             a.click();
             setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+        }
+
+
+        // ===================== PDF EXPORT (كتاب / عرض / مستند فقط — المواقع تبقى HTML) =====================
+        function pdfFileName(title, fallback) {
+            return (String(title || fallback || 'DerAi').trim().replace(/\s+/g, '-') || fallback) + '-DerAi.pdf';
+        }
+
+        function savePdfBlob(pdf, filename) {
+            const blob = pdf.output('blob');
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = filename;
+            a.click();
+            setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+        }
+
+        function waitForPdfLib(timeoutMs) {
+            return new Promise(resolve => {
+                const started = Date.now();
+                (function check() {
+                    const ok = !!(window.jspdf && window.jspdf.jsPDF);
+                    if (ok || (Date.now() - started > (timeoutMs || 8000))) resolve(ok);
+                    else setTimeout(check, 150);
+                })();
+            });
+        }
+
+        function hexToRgb(hex) {
+            const c = sanitizeHex(hex) || '#0ea5e9';
+            return { r: parseInt(c.substr(1, 2), 16), g: parseInt(c.substr(3, 2), 16), b: parseInt(c.substr(5, 2), 16) };
+        }
+
+        function pdfSetColor(doc, hex) {
+            const c = hexToRgb(hex);
+            doc.setFillColor(c.r, c.g, c.b);
+            doc.setTextColor(c.r, c.g, c.b);
+            doc.setDrawColor(c.r, c.g, c.b);
+        }
+
+        function pdfTextLines(doc, text, maxWidth, fontSize) {
+            doc.setFontSize(fontSize || 12);
+            try { doc.setFont('helvetica', 'normal'); } catch (e) {}
+            // jsPDF built-in fonts have no Arabic glyphs: keep logical order for RTL readers
+            const t = String(text || '');
+            try { return doc.splitTextToSize(t, maxWidth); } catch (e) { return [t]; }
+        }
+
+        function pdfWrapText(doc, text, x, y, maxWidth, lineHeight, fontSize, colorHex) {
+            const lines = pdfTextLines(doc, text, maxWidth, fontSize || 12);
+            if (colorHex) pdfSetColor(doc, colorHex); else doc.setTextColor(30, 41, 59);
+            lines.forEach((ln, i) => {
+                // Right-aligned (RTL): x is the right edge
+                doc.text(ln, x, y + i * lineHeight, { align: 'right' });
+            });
+            return y + lines.length * lineHeight;
+        }
+
+        function pdfPageFooter(doc, pageW, pageH, pageNum, totalPages, p) {
+            pdfSetColor(doc, p.secondary);
+            doc.setLineWidth(0.6);
+            doc.line(14, pageH - 14, pageW - 14, pageH - 14);
+            doc.setFontSize(9);
+            doc.setTextColor(100, 116, 139);
+            doc.text('DerAi • Booder', pageW / 2, pageH - 8, { align: 'center' });
+            if (totalPages > 1) doc.text(`${pageNum} / ${totalPages}`, 14, pageH - 8, { align: 'left' });
+        }
+
+        function pdfEnsureSpace(doc, y, need, pageW, pageH, footer) {
+            if (y + need > pageH - 18) { doc.addPage(); footer(); return 16; }
+            return y;
+        }
+
+        async function downloadBookPdf(book) {
+            if (!book) return;
+            showToast('جارٍ تجهيز ملف PDF...', 'fa-file-pdf');
+            const ok = await waitForPdfLib();
+            if (!ok) { showToast('تعذّر تحميل مكتبة PDF — تحقق من الإنترنت وحاول مجدداً', 'fa-circle-exclamation'); return; }
+            const p = resolveFilePalette(book);
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
+            const pageW = doc.internal.pageSize.getWidth();
+            const pageH = doc.internal.pageSize.getHeight();
+            const margin = 14;
+            const contentW = pageW - margin * 2;
+            let pageNum = 1;
+            const totalPages = (book.chapters || []).length + 1;
+            const footer = () => pdfPageFooter(doc, pageW, pageH, pageNum, totalPages, p);
+            // Cover page: full chosen gradient (stepped bands)
+            const bands = 48;
+            for (let i = 0; i < bands; i++) {
+                pdfSetColor(doc, mixHex(p.primary, p.secondary, bands <= 1 ? 0 : i / (bands - 1)));
+                doc.rect(0, (pageH * i) / bands, pageW, pageH / bands + 0.5, 'F');
+            }
+            doc.setTextColor(255, 255, 255);
+            doc.setFontSize(26);
+            try { doc.setFont('helvetica', 'bold'); } catch (e) {}
+            const titleLines = pdfTextLines(doc, book.title || 'كتاب', contentW, 26);
+            titleLines.forEach((ln, i) => doc.text(ln, pageW / 2, pageH * 0.38 + i * 12, { align: 'center' }));
+            if (book.subtitle) {
+                doc.setFontSize(14);
+                const subLines = pdfTextLines(doc, book.subtitle, contentW, 14);
+                subLines.forEach((ln, i) => doc.text(ln, pageW / 2, pageH * 0.38 + titleLines.length * 12 + 8 + i * 8, { align: 'center' }));
+            }
+            doc.setFontSize(11);
+            doc.text('DerAi • Booder', pageW / 2, pageH * 0.82, { align: 'center' });
+            // Chapters
+            (book.chapters || []).forEach((ch, idx) => {
+                doc.addPage(); pageNum++;
+                let y = 16;
+                pdfSetColor(doc, p.primary);
+                doc.setFontSize(18);
+                try { doc.setFont('helvetica', 'bold'); } catch (e) {}
+                const hLines = pdfTextLines(doc, ch.title || ('الفصل ' + (idx + 1)), contentW, 18);
+                hLines.forEach(ln => { doc.text(ln, pageW - margin, y, { align: 'right' }); y += 9; });
+                y += 3;
+                pdfSetColor(doc, p.secondary);
+                doc.setLineWidth(0.8);
+                doc.line(pageW - margin - 24, y, pageW - margin, y);
+                y += 8;
+                const paras = String(ch.content || '').split(/\n+/).filter(s => s.trim());
+                paras.forEach(para => {
+                    const lines = pdfTextLines(doc, para, contentW, 12);
+                    const need = lines.length * 7 + 4;
+                    if (y + need > pageH - 18) { doc.addPage(); pageNum++; y = 16; }
+                    y = pdfWrapText(doc, para, pageW - margin, y, contentW, 7, 12, '#1e293b');
+                    y += 4;
+                });
+                footer();
+            });
+            footer();
+            savePdfBlob(doc, pdfFileName(book.title, 'كتاب'));
+            showToast('تم تحميل الكتاب PDF');
+        }
+
+        async function downloadDocPdf(data) {
+            if (!data) return;
+            showToast('جارٍ تجهيز ملف PDF...', 'fa-file-pdf');
+            const ok = await waitForPdfLib();
+            if (!ok) { showToast('تعذّر تحميل مكتبة PDF — تحقق من الإنترنت وحاول مجدداً', 'fa-circle-exclamation'); return; }
+            const p = resolveFilePalette(data);
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
+            const pageW = doc.internal.pageSize.getWidth();
+            const pageH = doc.internal.pageSize.getHeight();
+            const margin = 14;
+            const contentW = pageW - margin * 2;
+            const rightX = pageW - margin;
+            let pageNum = 1;
+            const footer = () => pdfPageFooter(doc, pageW, pageH, pageNum, 99, p);
+            let y = 16;
+            const newPage = () => { doc.addPage(); pageNum++; y = 16; };
+            // Header band in chosen colors
+            pdfSetColor(doc, p.primary);
+            doc.rect(0, 0, pageW, 30, 'F');
+            pdfSetColor(doc, p.secondary);
+            doc.rect(0, 30, pageW, 2, 'F');
+            doc.setTextColor(255, 255, 255);
+            doc.setFontSize(20);
+            try { doc.setFont('helvetica', 'bold'); } catch (e) {}
+            const tLines = pdfTextLines(doc, data.title || 'مستند', contentW, 20);
+            tLines.forEach((ln, i) => doc.text(ln, rightX, 13 + i * 9, { align: 'right' }));
+            y = 30 + tLines.length * 9 + 2;
+            if (data.subtitle) {
+                y = pdfWrapText(doc, data.subtitle, rightX, y, contentW, 7, 12, '#475569') + 2;
+            }
+            const meta = (data.theme || p.label) ? ('الثيم: ' + (data.theme || p.label)) : 'DerAi • Booder';
+            y = pdfWrapText(doc, meta, rightX, y, contentW, 6, 10, '#94a3b8') + 6;
+            (data.sections || []).forEach(sec => {
+                y = pdfEnsureSpace(doc, y, 16, pageW, pageH, () => { pageNum++; footer(); });
+                if (y === 16) pageNum = doc.internal.getNumberOfPages();
+                pdfSetColor(doc, p.primary);
+                doc.setFontSize(15);
+                try { doc.setFont('helvetica', 'bold'); } catch (e) {}
+                const hLines = pdfTextLines(doc, sec.heading || '', contentW, 15);
+                hLines.forEach(ln => { doc.text(ln, rightX, y, { align: 'right' }); y += 8; });
+                y += 1;
+                (sec.paragraphs || []).forEach(para => {
+                    const lines = pdfTextLines(doc, para, contentW, 12);
+                    if (y + lines.length * 7 + 3 > pageH - 18) newPage();
+                    y = pdfWrapText(doc, para, rightX, y, contentW, 7, 12, '#1e293b') + 3;
+                });
+                (sec.bullets || []).forEach(b => {
+                    const lines = pdfTextLines(doc, '•  ' + b, contentW, 12);
+                    if (y + lines.length * 7 + 2 > pageH - 18) newPage();
+                    y = pdfWrapText(doc, '•  ' + b, rightX, y, contentW, 7, 12, '#334155') + 2;
+                });
+                if (sec.callout) {
+                    const lines = pdfTextLines(doc, 'خلاصة: ' + sec.callout, contentW - 8, 12);
+                    const boxH = lines.length * 7 + 8;
+                    if (y + boxH + 4 > pageH - 18) newPage();
+                    const bg = hexToRgb(mixHex(p.primary, '#ffffff', 0.92));
+                    const bd = hexToRgb(mixHex(p.primary, '#ffffff', 0.45));
+                    doc.setFillColor(bg.r, bg.g, bg.b);
+                    doc.setDrawColor(bd.r, bd.g, bd.b);
+                    doc.setLineWidth(0.4);
+                    doc.roundedRect(margin, y - 5, contentW, boxH, 3, 3, 'FD');
+                    pdfSetColor(doc, p.primary);
+                    lines.forEach((ln, i) => doc.text(ln, rightX - 4, y + 2 + i * 7, { align: 'right' }));
+                    y += boxH + 6;
+                }
+                y += 4;
+            });
+            footer();
+            savePdfBlob(doc, pdfFileName(data.title, 'مستند'));
+            showToast('تم تحميل المستند PDF');
+        }
+
+        async function downloadSlidesPdf(data) {
+            if (!data || !data.slides || !data.slides.length) return;
+            showToast('جارٍ تجهيز ملف PDF...', 'fa-file-pdf');
+            const ok = await waitForPdfLib();
+            if (!ok) { showToast('تعذّر تحميل مكتبة PDF — تحقق من الإنترنت وحاول مجدداً', 'fa-circle-exclamation'); return; }
+            const p = resolveFilePalette(data);
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'landscape' });
+            const pageW = doc.internal.pageSize.getWidth();
+            const pageH = doc.internal.pageSize.getHeight();
+            const margin = 16;
+            const contentW = pageW - margin * 2;
+            const rightX = pageW - margin;
+            const bgA = mixHex(p.primary, '#000000', 0.72);
+            const bgB = mixHex(p.secondary, '#000000', 0.82);
+            data.slides.forEach((s, idx) => {
+                if (idx > 0) doc.addPage();
+                const bands = 40;
+                for (let i = 0; i < bands; i++) {
+                    pdfSetColor(doc, mixHex(bgA, bgB, bands <= 1 ? 0 : i / (bands - 1)));
+                    doc.rect(0, (pageH * i) / bands, pageW, pageH / bands + 0.5, 'F');
+                }
+                let y = 22;
+                pdfSetColor(doc, p.secondary);
+                doc.setFontSize(12);
+                y = pdfWrapText(doc, data.title || '', rightX, y, contentW, 7, 12, p.secondary) + 4;
+                pdfSetColor(doc, '#ffffff');
+                doc.setFontSize(26);
+                try { doc.setFont('helvetica', 'bold'); } catch (e) {}
+                const hLines = pdfTextLines(doc, s.title || '', contentW, 26);
+                hLines.forEach(ln => { doc.text(ln, rightX, y, { align: 'right' }); y += 12; });
+                y += 6;
+                (s.bullets || []).forEach(b => {
+                    y = pdfWrapText(doc, '●  ' + b, rightX, y, contentW, 8, 15, '#e2e8f0') + 4;
+                });
+                pdfSetColor(doc, p.secondary);
+                doc.setFontSize(10);
+                doc.setTextColor(148, 163, 184);
+                doc.text('DerAi • Booder', pageW / 2, pageH - 10, { align: 'center' });
+                doc.text(`${idx + 1} / ${data.slides.length}`, margin, pageH - 10, { align: 'left' });
+            });
+            savePdfBlob(doc, pdfFileName(data.title, 'عرض-تقديمي'));
+            showToast('تم تحميل العرض PDF');
+        }
+
+        function downloadRegisteredPdf(fileId) {
+            const entry = state.fileRegistry[fileId];
+            if (!entry) { showToast('تعذّر تحميل الملف', 'fa-circle-exclamation'); return; }
+            if (entry.kind === 'book') downloadBookPdf(entry.data);
+            else if (entry.kind === 'slides') downloadSlidesPdf(entry.data);
+            else if (entry.kind === 'doc') downloadDocPdf(entry.data);
         }
 
         function safeFileName(title, fallback) {
@@ -1891,8 +2150,7 @@ ${slidesHtml}
 <div class="cover"><h1>${escHtml(book.title || '')}</h1><p>${escHtml(book.subtitle || '')}</p><p style="opacity:.8;font-size:.8rem">من DerAi • Booder</p></div>
 ${chaptersHtml}
 <footer>DerAi • Booder</footer></body></html>`;
-            downloadBlob(html, safeFileName(book.title, 'كتاب'));
-            showToast('تم تحميل الكتاب');
+            downloadBookPdf(book);
         }
 
         function docSectionsHtml(data) {
@@ -1936,8 +2194,7 @@ ${chaptersHtml}
             const html = `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escHtml(data.title || 'مستند')} - DerAi</title>
 <style>*{box-sizing:border-box}body{font-family:system-ui,sans-serif;background:#f1f5f9;color:#1e293b;margin:0;padding:1.5rem}.doc{max-width:820px;margin:0 auto;background:#fff;border-radius:1.4rem;padding:2.5rem;box-shadow:0 12px 32px rgba(0,0,0,.08)}h1{font-size:1.9rem;color:${p.primary};line-height:1.5}h2{font-size:1.3rem;color:#0f172a;margin:1.6rem 0 .5rem}p{line-height:2;margin:.5rem 0}ul{line-height:2;padding-right:1.3rem}.callout{background:${mixHex(p.primary, '#ffffff', 0.92)};border:1px solid ${mixHex(p.primary, '#ffffff', 0.45)};border-radius:1rem;padding:1rem 1.2rem;margin:.9rem 0}.meta{text-align:center;color:#94a3b8;font-size:.78rem;margin-top:2rem}</style></head><body>
 <div class="doc"><h1>${escHtml(data.title || 'مستند')}</h1>${data.subtitle ? `<p style="color:#64748b">${escHtml(data.subtitle)}</p>` : ''}<hr style="border:0;border-top:2px solid #e2e8f0;margin:1.2rem 0">${bodyHtml}<p class="meta">من DerAi • Booder</p></div></body></html>`;
-            downloadBlob(html, safeFileName(data.title, 'مستند'));
-            showToast('تم تحميل المستند');
+            downloadDocPdf(data);
         }
 
         // ===================== ONE-TIME DISCLAIMER =====================
@@ -2309,19 +2566,19 @@ ${chaptersHtml}
                         if (book) {
                             const fid = registerFile(book, 'book');
                             btns += `<button class="ai-action-btn" onclick="openRegisteredFile('${fid}')"><i class="fa-solid fa-book-open"></i> فتح الكتاب</button>`;
-                            btns += `<button class="ai-action-btn" onclick="downloadRegisteredFile('${fid}')"><i class="fa-solid fa-download"></i> تحميل الكتاب</button>`;
+                            btns += `<button class="ai-action-btn" onclick="downloadRegisteredFile('${fid}')"><i class="fa-solid fa-file-pdf"></i> تحميل PDF</button>`;
                             textEl.innerHTML += buildFileCardHtml('book', book, fid);
                         }
                         if (slides) {
                             const fid = registerFile(slides, 'slides');
                             btns += `<button class="ai-action-btn" onclick="openRegisteredFile('${fid}')"><i class="fa-solid fa-presentation-screen"></i> فتح العرض</button>`;
-                            btns += `<button class="ai-action-btn" onclick="downloadRegisteredFile('${fid}')"><i class="fa-solid fa-download"></i> تحميل العرض</button>`;
+                            btns += `<button class="ai-action-btn" onclick="downloadRegisteredFile('${fid}')"><i class="fa-solid fa-file-pdf"></i> تحميل PDF</button>`;
                             textEl.innerHTML += buildFileCardHtml('slides', slides, fid);
                         }
                         if (doc) {
                             const fid = registerFile(doc, 'doc');
                             btns += `<button class="ai-action-btn" onclick="openRegisteredFile('${fid}')"><i class="fa-solid fa-file-lines"></i> فتح المستند</button>`;
-                            btns += `<button class="ai-action-btn" onclick="downloadRegisteredFile('${fid}')"><i class="fa-solid fa-download"></i> تحميل المستند</button>`;
+                            btns += `<button class="ai-action-btn" onclick="downloadRegisteredFile('${fid}')"><i class="fa-solid fa-file-pdf"></i> تحميل PDF</button>`;
                             textEl.innerHTML += buildFileCardHtml('doc', doc, fid);
                         }
                         actionsEl.innerHTML = btns;
@@ -2788,7 +3045,9 @@ ${chaptersHtml}
                 state.slideIndex = Math.min(state.slidesData.slides.length - 1, state.slideIndex + 1);
                 renderSlide();
             });
-            document.getElementById('downloadSlidesBtn').addEventListener('click', downloadSlidesHtml);
+            document.getElementById('downloadSlidesBtn').addEventListener('click', () => { if (state.slidesData) downloadSlidesPdf(state.slidesData); });
+            const _dlBookBtn = document.getElementById('downloadBookBtn');
+            if (_dlBookBtn) _dlBookBtn.addEventListener('click', () => { if (state.bookData) downloadBookPdf(state.bookData); });
 
             // Document modal controls
             document.getElementById('closeDocModal').addEventListener('click', () => hideModal('docModal'));
