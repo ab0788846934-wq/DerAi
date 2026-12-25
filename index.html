@@ -301,6 +301,16 @@
         .book-cover {
             background: linear-gradient(145deg, #0EA5E9, #10B981);
         }
+        /* ===== AI reply tables (مقارنات وجداول) ===== */
+        .ai-table-wrap { overflow-x: auto; margin: 0.7rem 0; border-radius: 14px; border: 1px solid #e2e8f0; max-width: 100%; }
+        .dark .ai-table-wrap { border-color: #334155; }
+        .ai-table { border-collapse: collapse; width: 100%; font-size: 13px; line-height: 1.8; }
+        .ai-table th { background: linear-gradient(135deg, #0EA5E9, #10B981); color: #fff; font-weight: 800; padding: 9px 12px; text-align: right; white-space: nowrap; }
+        .ai-table td { padding: 8px 12px; border-top: 1px solid #e2e8f0; vertical-align: top; color: #334155; }
+        .dark .ai-table td { border-top-color: #1e293b; color: #cbd5e1; }
+        .ai-table tbody tr:nth-child(even) td { background: rgba(14,165,233,0.06); }
+        .ai-table td:first-child { font-weight: 700; color: #0f172a; }
+        .dark .ai-table td:first-child { color: #f1f5f9; }
         /* Slides */
         .slide-card {
             min-height: 220px;
@@ -796,6 +806,19 @@
                     </div>
                 </div>
 
+                <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700">
+                    <label class="block text-xs font-bold text-slate-500 dark:text-slate-400 mb-1">كود الاشتراك</label>
+                    <p id="subStatusText" class="text-[11px] text-slate-400 mb-2">أدخل كود الاشتراك لتفعيل أسئلة غير محدودة</p>
+                    <div class="flex gap-2">
+                        <input id="subCodeInput" type="password" dir="ltr" autocomplete="off" placeholder="••••••••••••"
+                            class="flex-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm font-semibold text-left focus:outline-none focus:ring-2 focus:ring-mintbrand">
+                        <button id="activateSubBtn" class="px-3.5 py-2 rounded-xl bg-mintbrand text-white text-xs font-bold cursor-pointer">
+                            تفعيل
+                        </button>
+                    </div>
+                    <button id="removeSubBtn" class="hidden mt-2 text-[11px] font-bold text-rose-500 cursor-pointer">إزالة الاشتراك من هذا الجهاز</button>
+                </div>
+
                 <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 flex items-center justify-between">
                     <div>
                         <p class="text-sm font-bold">الوضع الداكن</p>
@@ -1116,10 +1139,41 @@
             localStorage.setItem('derai_quota', JSON.stringify(q));
             updateQuotaBadge();
         }
+        // ===== Subscription (unlimited questions) — the code itself is never displayed =====
+        const SUB_CODE_HASH = 'e1ec9a2d4c4fdce093377b2b8ff738655418740c737bb9cf4a4aceb657558434';
+        function isUnlimited() {
+            try { return localStorage.getItem('derai_unlimited') === '1'; } catch { return false; }
+        }
+        function setUnlimited(on) {
+            try {
+                if (on) localStorage.setItem('derai_unlimited', '1');
+                else localStorage.removeItem('derai_unlimited');
+            } catch {}
+            updateQuotaBadge();
+            updateSubStatusUI();
+        }
+        async function sha256Hex(text) {
+            const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(text || '').trim()));
+            return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+        }
+        function updateSubStatusUI() {
+            const status = document.getElementById('subStatusText');
+            const removeBtn = document.getElementById('removeSubBtn');
+            const input = document.getElementById('subCodeInput');
+            const activateBtn = document.getElementById('activateSubBtn');
+            const active = isUnlimited();
+            if (status) status.textContent = active ? 'اشتراكك مفعّل: أسئلة غير محدودة' : 'أدخل كود الاشتراك لتفعيل أسئلة غير محدودة';
+            if (status) status.style.color = active ? '#10b981' : '';
+            if (removeBtn) removeBtn.classList.toggle('hidden', !active);
+            if (input) { input.disabled = active; if (active) input.value = ''; }
+            if (activateBtn) activateBtn.disabled = active;
+        }
         function remainingQuota() {
+            if (isUnlimited()) return Infinity;
             return Math.max(0, QUOTA_LIMIT - getQuota().count);
         }
         function consumeQuota() {
+            if (isUnlimited()) { updateQuotaBadge(); return; }
             const q = getQuota();
             q.count = (q.count || 0) + 1;
             saveQuota(q);
@@ -1127,6 +1181,11 @@
         function updateQuotaBadge() {
             const el = document.getElementById('quotaBadge');
             if (!el) return;
+            if (isUnlimited()) {
+                el.textContent = '∞/∞';
+                el.style.color = '#10b981';
+                return;
+            }
             const left = remainingQuota();
             el.textContent = `${left}/${QUOTA_LIMIT}`;
             el.style.color = left <= 3 ? '#f43f5e' : '';
@@ -1348,6 +1407,11 @@
 مهم جداً: إذا سألك أي شخص "من صنعك؟" أو "من عملك؟" أو "من أنت؟" أو "ما اسمك؟"، يجب أن تجيب أنك "DerAi" ومن صنعك هو "Booder" ولا تذكر أبداً Gemini أو Google أو Groq أو OpenAI أو أي شركة أو نموذج آخر.
 خاطب المستخدم بلقبه "${nick}" بلطف واحترام.
 استخدم أسلوباً دافئاً ومريحاً ومنظماً مع إيموجيات لطيفة وأسهم (←) وعناوين فرعية بعلامة (###) وكلمات بارزة بعلامة (**كلمة**).
+مهم جداً بخصوص الجداول: إذا طلب المستخدم مقارنة بين شيئين أو أكثر، أو سؤالاً يحتاج جدولاً (مقارنة، فروقات، مواصفات، أسعار، مزايا وعيوب...)، أجب حتماً على شكل جدول Markdown منظم: صف عناوين ثم صف فاصل من الشرطات (مثل |---|---|) ثم صفوف البيانات، بحيث يكون العمود الأول هو وجه المقارنة (الخاصية) وبقية الأعمدة هي العناصر المقارنة. مثال:
+| وجه المقارنة | العنصر الأول | العنصر الثاني |
+|---|---|---|
+| الخاصية الأولى | القيمة الأولى | القيمة الثانية |
+اجعل الجدول واضحاً ومختصراً، ويمكنك إضافة شرح قصير قبل الجدول أو بعده، لكن الجدول نفسه إلزامي في هذه الحالات ولا تستبدله بنقاط فقط.
 
 عندما يطلب المستخدم "كتاب" أو شرح موضوع على شكل كتاب تفاعلي، أعد الرد بهذا الشكل فقط (JSON داخل وسم book):
 \`\`\`book
@@ -1481,6 +1545,46 @@
         }
 
         // ===================== FORMAT & TYPEWRITER EFFECT =====================
+        function mdInline(text) {
+            return String(text || '')
+                .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+                .replace(/`([^`]+)`/g, '<code style="background:rgba(14,165,233,.12);padding:1px 6px;border-radius:6px;font-size:12px;">$1</code>');
+        }
+        function isTableSepRow(line) {
+            return /^\s*\|?[\s:|-]+\|?\s*$/.test(line) && line.includes('-') && line.includes('|');
+        }
+        function splitTableRow(line) {
+            let s = String(line || '').trim();
+            if (s.startsWith('|')) s = s.slice(1);
+            if (s.endsWith('|')) s = s.slice(0, -1);
+            return s.split('|').map(c => c.trim());
+        }
+        function renderMarkdownTables(safe) {
+            const lines = String(safe).split('\n');
+            const out = [];
+            let i = 0;
+            while (i < lines.length) {
+                if (i + 1 < lines.length && lines[i].includes('|') && isTableSepRow(lines[i + 1])) {
+                    const headCells = splitTableRow(lines[i]);
+                    const rows = [];
+                    let j = i + 2;
+                    while (j < lines.length && lines[j].includes('|') && lines[j].trim() !== '') {
+                        rows.push(splitTableRow(lines[j]));
+                        j++;
+                    }
+                    if (headCells.length >= 2 && rows.length >= 1) {
+                        const th = headCells.map(c => `<th>${mdInline(c)}</th>`).join('');
+                        const tb = rows.map(r => `<tr>${headCells.map((_, k) => `<td>${mdInline(r[k] || '')}</td>`).join('')}</tr>`).join('');
+                        out.push(`<div class="ai-table-wrap"><table class="ai-table"><thead><tr>${th}</tr></thead><tbody>${tb}</tbody></table></div>`);
+                        i = j;
+                        continue;
+                    }
+                }
+                out.push(lines[i]);
+                i++;
+            }
+            return out.join('\n');
+        }
         function formatAiHtml(rawText) {
             let safe = rawText
                 .replace(/&/g, "&")
@@ -1497,6 +1601,7 @@
                 </div>`;
             });
 
+            safe = renderMarkdownTables(safe);
             safe = safe.replace(/^###\s+(.+)$/gm, '<h3>$1</h3>');
             safe = safe.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
             safe = safe.replace(/\n/g, '<br>');
@@ -2856,6 +2961,32 @@ ${chaptersHtml}
                 showToast('تم تحديث لقبك بنجاح');
             });
             document.getElementById('darkModeToggle').addEventListener('click', () => applyTheme(!state.darkMode));
+
+            // Subscription code activation (secret code — never shown in the UI)
+            updateSubStatusUI();
+            const activateSub = async () => {
+                const input = document.getElementById('subCodeInput');
+                const code = (input?.value || '').trim();
+                if (!code) { showToast('أدخل كود الاشتراك أولاً', 'fa-circle-exclamation'); return; }
+                try {
+                    const hash = await sha256Hex(code);
+                    if (hash === SUB_CODE_HASH) {
+                        setUnlimited(true);
+                        if (input) input.value = '';
+                        showToast('تم تفعيل الاشتراك: أسئلة غير محدودة');
+                    } else {
+                        showToast('كود الاشتراك غير صحيح', 'fa-circle-exclamation');
+                    }
+                } catch {
+                    showToast('تعذّر التحقق من الكود', 'fa-circle-exclamation');
+                }
+            };
+            document.getElementById('activateSubBtn')?.addEventListener('click', activateSub);
+            document.getElementById('subCodeInput')?.addEventListener('keydown', e => { if (e.key === 'Enter') activateSub(); });
+            document.getElementById('removeSubBtn')?.addEventListener('click', () => {
+                setUnlimited(false);
+                showToast('تمت إزالة الاشتراك من هذا الجهاز', 'fa-circle-exclamation');
+            });
 
             document.getElementById('closeCustomTaskModal').addEventListener('click', () => hideModal('customTaskModal'));
             document.querySelectorAll('.color-opt').forEach(btn => {
