@@ -11,6 +11,7 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- jsPDF: توليد ملفات PDF داخل المتصفح للكتاب والعرض والمستند -->
     <script defer src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
     <script>
         tailwind.config = {
             darkMode: 'class',
@@ -1879,6 +1880,8 @@ ${slidesHtml}
 
 
         // ===================== PDF EXPORT (كتاب / عرض / مستند فقط — المواقع تبقى HTML) =====================
+        // ملاحظة مهمة: خطوط jsPDF المدمجة لا تدعم العربية، لذلك نرسم كل صفحة
+        // كـ HTML عربي سليم (خط Cairo + RTL) ثم نحوّلها لصورة داخل PDF.
         function pdfFileName(title, fallback) {
             return (String(title || fallback || 'DerAi').trim().replace(/\s+/g, '-') || fallback) + '-DerAi.pdf';
         }
@@ -1892,239 +1895,144 @@ ${slidesHtml}
             setTimeout(() => URL.revokeObjectURL(a.href), 1500);
         }
 
-        function waitForPdfLib(timeoutMs) {
+        function waitForPdfLibs(timeoutMs) {
             return new Promise(resolve => {
                 const started = Date.now();
                 (function check() {
-                    const ok = !!(window.jspdf && window.jspdf.jsPDF);
-                    if (ok || (Date.now() - started > (timeoutMs || 8000))) resolve(ok);
+                    const ok = !!(window.jspdf && window.jspdf.jsPDF && window.html2canvas);
+                    if (ok || (Date.now() - started > (timeoutMs || 12000))) resolve(ok);
                     else setTimeout(check, 150);
                 })();
             });
         }
 
-        function hexToRgb(hex) {
-            const c = sanitizeHex(hex) || '#0ea5e9';
-            return { r: parseInt(c.substr(1, 2), 16), g: parseInt(c.substr(3, 2), 16), b: parseInt(c.substr(5, 2), 16) };
+        const PDF_STAGE_STYLE = 'position:fixed;top:0;left:-10000px;width:794px;z-index:-1;pointer-events:none;background:#ffffff;';
+        const PDF_PAGE_STYLE = "font-family:'Cairo',Tahoma,sans-serif;direction:rtl;text-align:right;box-sizing:border-box;";
+
+        async function pdfCapturePage(html, widthPx, heightPx) {
+            const stage = document.createElement('div');
+            stage.style.cssText = PDF_STAGE_STYLE + `width:${widthPx}px;`;
+            stage.innerHTML = html;
+            document.body.appendChild(stage);
+            try {
+                await new Promise(r => setTimeout(r, 60));
+                if (document.fonts && document.fonts.ready) { try { await document.fonts.ready; } catch (e) {} }
+                const target = stage.firstElementChild;
+                const canvas = await window.html2canvas(target, {
+                    scale: 2,
+                    backgroundColor: null,
+                    width: widthPx,
+                    height: heightPx || undefined,
+                    windowWidth: widthPx
+                });
+                return canvas.toDataURL('image/jpeg', 0.92);
+            } finally {
+                stage.remove();
+            }
         }
 
-        function pdfSetColor(doc, hex) {
-            const c = hexToRgb(hex);
-            doc.setFillColor(c.r, c.g, c.b);
-            doc.setTextColor(c.r, c.g, c.b);
-            doc.setDrawColor(c.r, c.g, c.b);
+        function pdfFooterHtml(p, num, total) {
+            return `<div style="display:flex;justify-content:space-between;align-items:center;border-top:2px solid ${p.secondary};padding-top:8px;margin-top:14px;color:#94a3b8;font-size:11px;">
+                <span>DerAi • Booder</span><span>${num} / ${total}</span></div>`;
         }
 
-        function pdfTextLines(doc, text, maxWidth, fontSize) {
-            doc.setFontSize(fontSize || 12);
-            try { doc.setFont('helvetica', 'normal'); } catch (e) {}
-            // jsPDF built-in fonts have no Arabic glyphs: keep logical order for RTL readers
-            const t = String(text || '');
-            try { return doc.splitTextToSize(t, maxWidth); } catch (e) { return [t]; }
+        async function buildPdfFromPages(pagesHtml, pageWmm, pageHmm, filename) {
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF({ unit: 'mm', format: [pageWmm, pageHmm], orientation: pageWmm > pageHmm ? 'landscape' : 'portrait' });
+            const widthPx = Math.round(pageWmm * 3.7795275591); // mm -> px @96dpi
+            const heightPx = Math.round(pageHmm * 3.7795275591);
+            for (let i = 0; i < pagesHtml.length; i++) {
+                if (i > 0) doc.addPage([pageWmm, pageHmm], pageWmm > pageHmm ? 'landscape' : 'portrait');
+                const img = await pdfCapturePage(pagesHtml[i], widthPx, heightPx);
+                doc.addImage(img, 'JPEG', 0, 0, pageWmm, pageHmm);
+            }
+            savePdfBlob(doc, filename);
         }
 
-        function pdfWrapText(doc, text, x, y, maxWidth, lineHeight, fontSize, colorHex) {
-            const lines = pdfTextLines(doc, text, maxWidth, fontSize || 12);
-            if (colorHex) pdfSetColor(doc, colorHex); else doc.setTextColor(30, 41, 59);
-            lines.forEach((ln, i) => {
-                // Right-aligned (RTL): x is the right edge
-                doc.text(ln, x, y + i * lineHeight, { align: 'right' });
+        function bookPdfPages(book, p) {
+            const pages = [];
+            const cover = `<div style="${PDF_PAGE_STYLE}width:794px;height:1123px;background:linear-gradient(145deg, ${p.primary}, ${p.secondary});color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:60px;">
+                <div style="font-size:64px;line-height:1;margin-bottom:24px;">📚</div>
+                <h1 style="font-size:42px;font-weight:800;line-height:1.5;margin:0 0 14px;">${escHtml(book.title || 'كتاب')}</h1>
+                <p style="font-size:19px;opacity:.92;line-height:1.9;margin:0;">${escHtml(book.subtitle || '')}</p>
+                <p style="font-size:13px;opacity:.75;margin-top:48px;">من DerAi • Booder</p></div>`;
+            pages.push(cover);
+            const total = (book.chapters || []).length + 1;
+            (book.chapters || []).forEach((ch, idx) => {
+                const paras = String(ch.content || '').split(/\n+/).filter(s => s.trim())
+                    .map(t => `<p style="font-size:16px;line-height:2;color:#1e293b;margin:0 0 14px;">${escHtml(t)}</p>`).join('');
+                pages.push(`<div style="${PDF_PAGE_STYLE}width:794px;min-height:1123px;background:#f8fafc;color:#1e293b;padding:56px 64px;">
+                    <h2 style="font-size:27px;font-weight:800;color:${p.primary};margin:0 0 6px;">${escHtml(ch.title || ('الفصل ' + (idx + 1)))}</h2>
+                    <div style="width:90px;height:4px;border-radius:4px;background:${p.secondary};margin-bottom:26px;"></div>
+                    ${paras}
+                    ${pdfFooterHtml(p, idx + 2, total)}</div>`);
             });
-            return y + lines.length * lineHeight;
+            return pages;
         }
 
-        function pdfPageFooter(doc, pageW, pageH, pageNum, totalPages, p) {
-            pdfSetColor(doc, p.secondary);
-            doc.setLineWidth(0.6);
-            doc.line(14, pageH - 14, pageW - 14, pageH - 14);
-            doc.setFontSize(9);
-            doc.setTextColor(100, 116, 139);
-            doc.text('DerAi • Booder', pageW / 2, pageH - 8, { align: 'center' });
-            if (totalPages > 1) doc.text(`${pageNum} / ${totalPages}`, 14, pageH - 8, { align: 'left' });
+        function docPdfPages(data, p) {
+            const sections = (data.sections || []).map(sec => {
+                const paras = (sec.paragraphs || []).map(t => `<p style="font-size:16px;line-height:2;color:#1e293b;margin:0 0 12px;">${escHtml(t)}</p>`).join('');
+                const bullets = (sec.bullets && sec.bullets.length)
+                    ? `<ul style="margin:0 0 14px;padding-right:22px;line-height:2;font-size:16px;color:#334155;">${sec.bullets.map(b => `<li>${escHtml(b)}</li>`).join('')}</ul>` : '';
+                const callout = sec.callout
+                    ? `<div style="background:${mixHex(p.primary, '#ffffff', 0.92)};border:1.5px solid ${mixHex(p.primary, '#ffffff', 0.45)};border-radius:14px;padding:14px 18px;margin:16px 0;font-size:15px;line-height:1.9;color:#1e293b;"><strong style="color:${p.primary};">خلاصة:</strong> ${escHtml(sec.callout)}</div>` : '';
+                return `<h2 style="font-size:22px;font-weight:800;color:${p.primary};margin:26px 0 10px;">${escHtml(sec.heading || '')}</h2>${paras}${bullets}${callout}`;
+            }).join('');
+            return [`<div style="${PDF_PAGE_STYLE}width:794px;min-height:1123px;background:#f1f5f9;color:#1e293b;padding:36px;">
+                <div style="background:#ffffff;border-radius:22px;padding:44px 48px;box-shadow:0 10px 30px rgba(0,0,0,.08);">
+                    <div style="background:linear-gradient(135deg, ${p.primary}, ${p.secondary});border-radius:16px;padding:26px 30px;color:#fff;margin-bottom:24px;">
+                        <h1 style="font-size:30px;font-weight:800;line-height:1.5;margin:0 0 6px;">${escHtml(data.title || 'مستند')}</h1>
+                        ${data.subtitle ? `<p style="font-size:15px;opacity:.92;margin:0;line-height:1.9;">${escHtml(data.subtitle)}</p>` : ''}
+                        <p style="font-size:11px;opacity:.8;margin:10px 0 0;">الثيم: ${escHtml(data.theme || p.label || '')} • من DerAi • Booder</p>
+                    </div>
+                    ${sections}
+                    <p style="text-align:center;color:#94a3b8;font-size:11px;margin-top:34px;">DerAi • Booder</p>
+                </div></div>`];
         }
 
-        function pdfEnsureSpace(doc, y, need, pageW, pageH, footer) {
-            if (y + need > pageH - 18) { doc.addPage(); footer(); return 16; }
-            return y;
+        function slidesPdfPages(data, p) {
+            const bgA = mixHex(p.primary, '#000000', 0.72);
+            const bgB = mixHex(p.secondary, '#000000', 0.82);
+            return (data.slides || []).map((s, idx) => {
+                const bullets = (s.bullets || []).map(b =>
+                    `<li style="display:flex;gap:10px;align-items:flex-start;font-size:21px;line-height:1.9;color:#e2e8f0;margin-bottom:10px;"><span style="color:${p.secondary};font-size:15px;margin-top:9px;">●</span><span>${escHtml(b)}</span></li>`).join('');
+                return `<div style="${PDF_PAGE_STYLE}width:1123px;height:794px;background:linear-gradient(160deg, ${bgA}, ${bgB});color:#fff;padding:56px 70px;display:flex;flex-direction:column;">
+                    <p style="font-size:14px;font-weight:700;color:${p.secondary};margin:0 0 12px;">${escHtml(data.title || '')}</p>
+                    <h2 style="font-size:40px;font-weight:800;line-height:1.45;margin:0 0 22px;">${escHtml(s.title || '')}</h2>
+                    <ul style="list-style:none;margin:0;padding:0;">${bullets}</ul>
+                    <div style="margin-top:auto;display:flex;justify-content:space-between;color:#94a3b8;font-size:12px;border-top:1px solid rgba(255,255,255,.18);padding-top:12px;">
+                        <span>DerAi • Booder</span><span>${idx + 1} / ${(data.slides || []).length}</span></div></div>`;
+            });
         }
 
         async function downloadBookPdf(book) {
             if (!book) return;
             showToast('جارٍ تجهيز ملف PDF...', 'fa-file-pdf');
-            const ok = await waitForPdfLib();
-            if (!ok) { showToast('تعذّر تحميل مكتبة PDF — تحقق من الإنترنت وحاول مجدداً', 'fa-circle-exclamation'); return; }
+            const ok = await waitForPdfLibs();
+            if (!ok) { showToast('تعذّر تجهيز PDF — تحقق من الإنترنت وحاول مجدداً', 'fa-circle-exclamation'); return; }
             const p = resolveFilePalette(book);
-            const { jsPDF } = window.jspdf;
-            const doc = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
-            const pageW = doc.internal.pageSize.getWidth();
-            const pageH = doc.internal.pageSize.getHeight();
-            const margin = 14;
-            const contentW = pageW - margin * 2;
-            let pageNum = 1;
-            const totalPages = (book.chapters || []).length + 1;
-            const footer = () => pdfPageFooter(doc, pageW, pageH, pageNum, totalPages, p);
-            // Cover page: full chosen gradient (stepped bands)
-            const bands = 48;
-            for (let i = 0; i < bands; i++) {
-                pdfSetColor(doc, mixHex(p.primary, p.secondary, bands <= 1 ? 0 : i / (bands - 1)));
-                doc.rect(0, (pageH * i) / bands, pageW, pageH / bands + 0.5, 'F');
-            }
-            doc.setTextColor(255, 255, 255);
-            doc.setFontSize(26);
-            try { doc.setFont('helvetica', 'bold'); } catch (e) {}
-            const titleLines = pdfTextLines(doc, book.title || 'كتاب', contentW, 26);
-            titleLines.forEach((ln, i) => doc.text(ln, pageW / 2, pageH * 0.38 + i * 12, { align: 'center' }));
-            if (book.subtitle) {
-                doc.setFontSize(14);
-                const subLines = pdfTextLines(doc, book.subtitle, contentW, 14);
-                subLines.forEach((ln, i) => doc.text(ln, pageW / 2, pageH * 0.38 + titleLines.length * 12 + 8 + i * 8, { align: 'center' }));
-            }
-            doc.setFontSize(11);
-            doc.text('DerAi • Booder', pageW / 2, pageH * 0.82, { align: 'center' });
-            // Chapters
-            (book.chapters || []).forEach((ch, idx) => {
-                doc.addPage(); pageNum++;
-                let y = 16;
-                pdfSetColor(doc, p.primary);
-                doc.setFontSize(18);
-                try { doc.setFont('helvetica', 'bold'); } catch (e) {}
-                const hLines = pdfTextLines(doc, ch.title || ('الفصل ' + (idx + 1)), contentW, 18);
-                hLines.forEach(ln => { doc.text(ln, pageW - margin, y, { align: 'right' }); y += 9; });
-                y += 3;
-                pdfSetColor(doc, p.secondary);
-                doc.setLineWidth(0.8);
-                doc.line(pageW - margin - 24, y, pageW - margin, y);
-                y += 8;
-                const paras = String(ch.content || '').split(/\n+/).filter(s => s.trim());
-                paras.forEach(para => {
-                    const lines = pdfTextLines(doc, para, contentW, 12);
-                    const need = lines.length * 7 + 4;
-                    if (y + need > pageH - 18) { doc.addPage(); pageNum++; y = 16; }
-                    y = pdfWrapText(doc, para, pageW - margin, y, contentW, 7, 12, '#1e293b');
-                    y += 4;
-                });
-                footer();
-            });
-            footer();
-            savePdfBlob(doc, pdfFileName(book.title, 'كتاب'));
+            await buildPdfFromPages(bookPdfPages(book, p), 210, 297, pdfFileName(book.title, 'كتاب'));
             showToast('تم تحميل الكتاب PDF');
         }
 
         async function downloadDocPdf(data) {
             if (!data) return;
             showToast('جارٍ تجهيز ملف PDF...', 'fa-file-pdf');
-            const ok = await waitForPdfLib();
-            if (!ok) { showToast('تعذّر تحميل مكتبة PDF — تحقق من الإنترنت وحاول مجدداً', 'fa-circle-exclamation'); return; }
+            const ok = await waitForPdfLibs();
+            if (!ok) { showToast('تعذّر تجهيز PDF — تحقق من الإنترنت وحاول مجدداً', 'fa-circle-exclamation'); return; }
             const p = resolveFilePalette(data);
-            const { jsPDF } = window.jspdf;
-            const doc = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
-            const pageW = doc.internal.pageSize.getWidth();
-            const pageH = doc.internal.pageSize.getHeight();
-            const margin = 14;
-            const contentW = pageW - margin * 2;
-            const rightX = pageW - margin;
-            let pageNum = 1;
-            const footer = () => pdfPageFooter(doc, pageW, pageH, pageNum, 99, p);
-            let y = 16;
-            const newPage = () => { doc.addPage(); pageNum++; y = 16; };
-            // Header band in chosen colors
-            pdfSetColor(doc, p.primary);
-            doc.rect(0, 0, pageW, 30, 'F');
-            pdfSetColor(doc, p.secondary);
-            doc.rect(0, 30, pageW, 2, 'F');
-            doc.setTextColor(255, 255, 255);
-            doc.setFontSize(20);
-            try { doc.setFont('helvetica', 'bold'); } catch (e) {}
-            const tLines = pdfTextLines(doc, data.title || 'مستند', contentW, 20);
-            tLines.forEach((ln, i) => doc.text(ln, rightX, 13 + i * 9, { align: 'right' }));
-            y = 30 + tLines.length * 9 + 2;
-            if (data.subtitle) {
-                y = pdfWrapText(doc, data.subtitle, rightX, y, contentW, 7, 12, '#475569') + 2;
-            }
-            const meta = (data.theme || p.label) ? ('الثيم: ' + (data.theme || p.label)) : 'DerAi • Booder';
-            y = pdfWrapText(doc, meta, rightX, y, contentW, 6, 10, '#94a3b8') + 6;
-            (data.sections || []).forEach(sec => {
-                y = pdfEnsureSpace(doc, y, 16, pageW, pageH, () => { pageNum++; footer(); });
-                if (y === 16) pageNum = doc.internal.getNumberOfPages();
-                pdfSetColor(doc, p.primary);
-                doc.setFontSize(15);
-                try { doc.setFont('helvetica', 'bold'); } catch (e) {}
-                const hLines = pdfTextLines(doc, sec.heading || '', contentW, 15);
-                hLines.forEach(ln => { doc.text(ln, rightX, y, { align: 'right' }); y += 8; });
-                y += 1;
-                (sec.paragraphs || []).forEach(para => {
-                    const lines = pdfTextLines(doc, para, contentW, 12);
-                    if (y + lines.length * 7 + 3 > pageH - 18) newPage();
-                    y = pdfWrapText(doc, para, rightX, y, contentW, 7, 12, '#1e293b') + 3;
-                });
-                (sec.bullets || []).forEach(b => {
-                    const lines = pdfTextLines(doc, '•  ' + b, contentW, 12);
-                    if (y + lines.length * 7 + 2 > pageH - 18) newPage();
-                    y = pdfWrapText(doc, '•  ' + b, rightX, y, contentW, 7, 12, '#334155') + 2;
-                });
-                if (sec.callout) {
-                    const lines = pdfTextLines(doc, 'خلاصة: ' + sec.callout, contentW - 8, 12);
-                    const boxH = lines.length * 7 + 8;
-                    if (y + boxH + 4 > pageH - 18) newPage();
-                    const bg = hexToRgb(mixHex(p.primary, '#ffffff', 0.92));
-                    const bd = hexToRgb(mixHex(p.primary, '#ffffff', 0.45));
-                    doc.setFillColor(bg.r, bg.g, bg.b);
-                    doc.setDrawColor(bd.r, bd.g, bd.b);
-                    doc.setLineWidth(0.4);
-                    doc.roundedRect(margin, y - 5, contentW, boxH, 3, 3, 'FD');
-                    pdfSetColor(doc, p.primary);
-                    lines.forEach((ln, i) => doc.text(ln, rightX - 4, y + 2 + i * 7, { align: 'right' }));
-                    y += boxH + 6;
-                }
-                y += 4;
-            });
-            footer();
-            savePdfBlob(doc, pdfFileName(data.title, 'مستند'));
+            await buildPdfFromPages(docPdfPages(data, p), 210, 297, pdfFileName(data.title, 'مستند'));
             showToast('تم تحميل المستند PDF');
         }
 
         async function downloadSlidesPdf(data) {
             if (!data || !data.slides || !data.slides.length) return;
             showToast('جارٍ تجهيز ملف PDF...', 'fa-file-pdf');
-            const ok = await waitForPdfLib();
-            if (!ok) { showToast('تعذّر تحميل مكتبة PDF — تحقق من الإنترنت وحاول مجدداً', 'fa-circle-exclamation'); return; }
+            const ok = await waitForPdfLibs();
+            if (!ok) { showToast('تعذّر تجهيز PDF — تحقق من الإنترنت وحاول مجدداً', 'fa-circle-exclamation'); return; }
             const p = resolveFilePalette(data);
-            const { jsPDF } = window.jspdf;
-            const doc = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'landscape' });
-            const pageW = doc.internal.pageSize.getWidth();
-            const pageH = doc.internal.pageSize.getHeight();
-            const margin = 16;
-            const contentW = pageW - margin * 2;
-            const rightX = pageW - margin;
-            const bgA = mixHex(p.primary, '#000000', 0.72);
-            const bgB = mixHex(p.secondary, '#000000', 0.82);
-            data.slides.forEach((s, idx) => {
-                if (idx > 0) doc.addPage();
-                const bands = 40;
-                for (let i = 0; i < bands; i++) {
-                    pdfSetColor(doc, mixHex(bgA, bgB, bands <= 1 ? 0 : i / (bands - 1)));
-                    doc.rect(0, (pageH * i) / bands, pageW, pageH / bands + 0.5, 'F');
-                }
-                let y = 22;
-                pdfSetColor(doc, p.secondary);
-                doc.setFontSize(12);
-                y = pdfWrapText(doc, data.title || '', rightX, y, contentW, 7, 12, p.secondary) + 4;
-                pdfSetColor(doc, '#ffffff');
-                doc.setFontSize(26);
-                try { doc.setFont('helvetica', 'bold'); } catch (e) {}
-                const hLines = pdfTextLines(doc, s.title || '', contentW, 26);
-                hLines.forEach(ln => { doc.text(ln, rightX, y, { align: 'right' }); y += 12; });
-                y += 6;
-                (s.bullets || []).forEach(b => {
-                    y = pdfWrapText(doc, '●  ' + b, rightX, y, contentW, 8, 15, '#e2e8f0') + 4;
-                });
-                pdfSetColor(doc, p.secondary);
-                doc.setFontSize(10);
-                doc.setTextColor(148, 163, 184);
-                doc.text('DerAi • Booder', pageW / 2, pageH - 10, { align: 'center' });
-                doc.text(`${idx + 1} / ${data.slides.length}`, margin, pageH - 10, { align: 'left' });
-            });
-            savePdfBlob(doc, pdfFileName(data.title, 'عرض-تقديمي'));
+            await buildPdfFromPages(slidesPdfPages(data, p), 297, 210, pdfFileName(data.title, 'عرض-تقديمي'));
             showToast('تم تحميل العرض PDF');
         }
 
